@@ -1,4 +1,30 @@
-# Peak Season – Seasonal Fruit & Vegetable App
+<p align="center">
+  <img src="docs/logo.png" width="128" alt="Peak Season app icon">
+</p>
+
+<h1 align="center">Peak Season</h1>
+
+<p align="center">
+  <b>Seasonal fruit and vegetables in your area, this month.</b><br>
+  Offline app for Android and iPhone, in English and Italian.
+</p>
+
+<p align="center">
+  <a href="https://github.com/NunzioLangiulli/peak-season-app/releases/latest"><img src="https://img.shields.io/github/v/release/NunzioLangiulli/peak-season-app?label=version&color=2E7D32" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/platform-Android%20%7C%20iPhone-2E7D32" alt="Platforms: Android and iPhone">
+  <img src="https://img.shields.io/badge/languages-English%20%7C%20Italian-2E7D32" alt="Languages: English and Italian">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/NunzioLangiulli/peak-season-app?color=2E7D32" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/NunzioLangiulli/peak-season-app/releases/latest"><b>Download for Android</b></a> ·
+  <a href="docs/install-iphone.md"><b>Install on iPhone</b></a> ·
+  <a href="https://github.com/NunzioLangiulli/peak-season-database"><b>The database</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hero.webp" width="100%" alt="Peak Season: welcome tour, home, product page and 12-month calendar">
+</p>
 
 **Peak Season** tells you what is in season **in your area, this month**, when a product is at its **peak**, how to choose it, how to store it and what its environmental footprint is. The app works **fully offline** (only "Check for Updates" in Settings goes online, to ask GitHub for the latest release), in **English or Italian**, and is built on the *Peak Season – Seasonal Fruit & Vegetable Database* ([peak-season-database](https://github.com/NunzioLangiulli/peak-season-database)): 152 products, 51 official sources, no invented data.
 
@@ -6,25 +32,15 @@ Flutter app for Android and iPhone (iPhone via sideloading, see below). **Curren
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/screenshots/welcome.webp" width="240" alt="Welcome tour"><br><sub>Welcome tour</sub></td>
-    <td align="center"><img src="docs/screenshots/home.webp" width="240" alt="Home: what is in season this month"><br><sub>Home: in season this month</sub></td>
-    <td align="center"><img src="docs/screenshots/calendar.webp" width="240" alt="12-month calendar"><br><sub>12-month calendar</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/product.webp" width="240" alt="Product page"><br><sub>Product page</sub></td>
-    <td align="center"><img src="docs/screenshots/shopping-list.webp" width="240" alt="Shopping list"><br><sub>Shopping list</sub></td>
-    <td align="center"><img src="docs/screenshots/storage-tips.webp" width="240" alt="How to store your shopping"><br><sub>How to store your shopping</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/climate-zones.webp" width="240" alt="European climate zones"><br><sub>European climate zones</sub></td>
-    <td align="center"><img src="docs/screenshots/home-dark.webp" width="240" alt="Home in the dark theme"><br><sub>Dark theme</sub></td>
-    <td align="center"><img src="docs/screenshots/product-dark.webp" width="240" alt="Product page in the dark theme"><br><sub>Product page, dark theme</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/strip-everyday.webp" width="100%" alt="Shopping list, storage tips and European climate zones">
+</p>
 
-Screenshots from version 1.4.0 (English interface, December, Northern Italy).
+<p align="center">
+  <img src="docs/screenshots/strip-dark.webp" width="100%" alt="Dark theme: home, product page and advanced filters">
+</p>
+
+<p align="center"><sub>Version 1.4.0, English interface, December, Northern Italy.</sub></p>
 
 ---
 
