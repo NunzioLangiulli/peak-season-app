@@ -4,6 +4,28 @@
 
 Flutter app for Android and iPhone (iPhone via sideloading, see below). **Current version: 1.4.0.** Versions follow semantic versioning (MAJOR.MINOR.PATCH).
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/welcome.webp" width="240" alt="Welcome tour"><br><sub>Welcome tour</sub></td>
+    <td align="center"><img src="docs/screenshots/home.webp" width="240" alt="Home: what is in season this month"><br><sub>Home: in season this month</sub></td>
+    <td align="center"><img src="docs/screenshots/calendar.webp" width="240" alt="12-month calendar"><br><sub>12-month calendar</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/product.webp" width="240" alt="Product page"><br><sub>Product page</sub></td>
+    <td align="center"><img src="docs/screenshots/shopping-list.webp" width="240" alt="Shopping list"><br><sub>Shopping list</sub></td>
+    <td align="center"><img src="docs/screenshots/storage-tips.webp" width="240" alt="How to store your shopping"><br><sub>How to store your shopping</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/climate-zones.webp" width="240" alt="European climate zones"><br><sub>European climate zones</sub></td>
+    <td align="center"><img src="docs/screenshots/home-dark.webp" width="240" alt="Home in the dark theme"><br><sub>Dark theme</sub></td>
+    <td align="center"><img src="docs/screenshots/product-dark.webp" width="240" alt="Product page in the dark theme"><br><sub>Product page, dark theme</sub></td>
+  </tr>
+</table>
+
+Screenshots from version 1.4.0 (English interface, December, Northern Italy).
+
 ---
 
 ## Features
