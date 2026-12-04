@@ -40,6 +40,17 @@ void main() {
     expect(it.country('Atlantis'), 'Atlantis');
   });
 
+  test('PAT count: singular and plural chosen separately for products and regions', () {
+    CopyService.loadFromString(copyRaw);
+    const it = S(AppLanguage.it);
+    const en = S(AppLanguage.en);
+    expect(it.patCount(1, 1), '1 Prodotto agroalimentare tradizionale (PAT) in 1 regione');
+    expect(it.patCount(3, 1), '3 Prodotti agroalimentari tradizionali (PAT) in 1 regione');
+    expect(it.patCount(1, 2), '1 Prodotto agroalimentare tradizionale (PAT) in 2 regioni');
+    expect(en.patCount(1, 1), '1 Traditional food product (PAT) in 1 region');
+    expect(en.patCount(4, 3), '4 Traditional food products (PAT) in 3 regions');
+  });
+
   test('corpus_ref resolved everywhere, with specific addition', () {
     final raw = File('assets/data/database.json').readAsStringSync();
     expect(raw.contains('"corpus_ref"'), isTrue);
@@ -50,20 +61,25 @@ void main() {
     final garlic = db.byId['aglio_garlic']!;
     expect(garlic.raw.text('seasonality.availability_note').of(AppLanguage.it), isNotEmpty);
 
-    final mini = jsonDecode(jsonEncode(<String, dynamic>{
-      'shared_descriptions_corpus': {
-        'k': {'it': 'Base.', 'en': 'Base.'},
-      },
-      'items': [
-        {
-          'a': {'corpus_ref': 'k', 'specific_addition': {'it': 'Più.', 'en': 'More.'}},
-          'b': [
-            {'corpus_ref': 'k'},
-          ],
-          'c': {'corpus_ref': 'missing'},
+    final mini = jsonDecode(
+      jsonEncode(<String, dynamic>{
+        'shared_descriptions_corpus': {
+          'k': {'it': 'Base.', 'en': 'Base.'},
         },
-      ],
-    })) as Map<String, dynamic>;
+        'items': [
+          {
+            'a': {
+              'corpus_ref': 'k',
+              'specific_addition': {'it': 'Più.', 'en': 'More.'},
+            },
+            'b': [
+              {'corpus_ref': 'k'},
+            ],
+            'c': {'corpus_ref': 'missing'},
+          },
+        ],
+      }),
+    ) as Map<String, dynamic>;
     FoodRepository.resolveCorpusRefs(mini);
     final item = (mini['items'] as List).first as Map;
     expect(item['a'], {'it': 'Base. Più.', 'en': 'Base. More.'});

@@ -327,7 +327,12 @@ class S {
   String get recipesSoon => _c('detail.recipes_soon');
   String get notableVarieties => _c('detail.notable_varieties');
   String get dopIgp => _c('detail.dop_igp');
-  String patCount(int n, int regions) => _c('detail.pat_count', {'n': n, 'regions': regions});
+
+  /// Singular and plural chosen separately for products and regions.
+  String patCount(int n, int regions) => _c('detail.pat_count', {
+    'products': n == 1 ? _c('detail.pat_products.one') : _c('detail.pat_products.other', {'n': n}),
+    'regions': regions == 1 ? _c('detail.pat_regions.one') : _c('detail.pat_regions.other', {'n': regions}),
+  });
   String get ripeningSpeedUp => _c('detail.ripening_speed_up');
   String get ripeningSlowDown => _c('detail.ripening_slow_down');
   String get whereToStore => _c('detail.where_to_store');
@@ -382,6 +387,7 @@ class S {
   String get onbSkip => _c('onboarding.skip');
   String get onbNext => _c('onboarding.next');
   String get onbStart => _c('onboarding.start');
+
   /// Page texts of the tour, composed at runtime: `onboarding.<page>_title`,
   /// `_body`, `_<i>_title`, `_<i>_text` (checked by test/onboarding_test.dart).
   /// Params: {n} number of items, {sources} number of sources.
