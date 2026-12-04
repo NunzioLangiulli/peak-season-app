@@ -377,6 +377,17 @@ class S {
   String waterRange(int min, int max) => _c('detail.water_range', {'min': min, 'max': max});
   String get secAllergens => _c('detail.sec_allergens');
   String get bioactive => _c('detail.bioactive');
+
+  // --- Welcome tour -------------------------------------------------------
+  String get onbSkip => _c('onboarding.skip');
+  String get onbNext => _c('onboarding.next');
+  String get onbStart => _c('onboarding.start');
+  /// Page texts of the tour, composed at runtime: `onboarding.<page>_title`,
+  /// `_body`, `_<i>_title`, `_<i>_text` (checked by test/onboarding_test.dart).
+  /// Params: {n} number of items, {sources} number of sources.
+  String onb(String key, [Map<String, Object?> params = const {}]) => _c('onboarding.$key', params);
+  String get tourTitle => _c('settings.tour_title');
+  String get tourSub => _c('settings.tour_sub');
 }
 
 extension StringsX on BuildContext {

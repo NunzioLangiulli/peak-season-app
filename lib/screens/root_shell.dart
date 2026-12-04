@@ -15,6 +15,7 @@ import '../widgets/help_button.dart';
 import 'detail_sections_screen.dart';
 import 'family_screen.dart';
 import 'food_detail_screen.dart';
+import 'onboarding_screen.dart';
 import 'storage_tips_screen.dart';
 import '../theme/app_backdrop.dart';
 
@@ -49,6 +50,12 @@ class _RootShellState extends State<RootShell> {
     if (tab != null) _nav.selectTab(tab);
     if (q['route'] == 'storage') {
       _nav.open(route: AppNavigation.routeStorageTips);
+    }
+    if (q['route'] == 'onboarding') {
+      final page = int.tryParse(q['page'] ?? '') ?? 0;
+      Navigator.of(context).push(
+        AppPageRoute(builder: (_) => OnboardingScreen(fromSettings: true, initialPage: page)),
+      );
     }
     if (q['route'] == 'sections') {
       Navigator.of(context).push(AppPageRoute(builder: (_) => const DetailSectionsScreen()));

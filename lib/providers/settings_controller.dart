@@ -27,6 +27,7 @@ class SettingsController extends ChangeNotifier {
     _palette = BackdropPalette.fromName(_prefs.getString(_kPalette));
     _customTop = _prefs.getInt(_kCustomTop) ?? defaultCustomTop;
     _customBottom = _prefs.getInt(_kCustomBottom) ?? defaultCustomBottom;
+    _onboardingSeen = _prefs.getBool(_kOnboardingSeen) ?? false;
   }
 
   /// Default colours of the custom palette (ARGB).
@@ -46,6 +47,7 @@ class SettingsController extends ChangeNotifier {
   static const _kPalette = 'backdropPalette';
   static const _kCustomTop = 'backdropCustomTop';
   static const _kCustomBottom = 'backdropCustomBottom';
+  static const _kOnboardingSeen = 'onboardingSeen';
 
   final SharedPreferences _prefs;
 
@@ -66,6 +68,17 @@ class SettingsController extends ChangeNotifier {
   late BackdropPalette _palette;
   late int _customTop;
   late int _customBottom;
+  late bool _onboardingSeen;
+
+  /// The welcome tour has been completed or skipped (shown at first launch).
+  bool get onboardingSeen => _onboardingSeen;
+
+  void setOnboardingSeen(bool v) {
+    if (v == _onboardingSeen) return;
+    _onboardingSeen = v;
+    _prefs.setBool(_kOnboardingSeen, v);
+    notifyListeners();
+  }
 
   AppLanguage get language => _language;
   ThemeMode get themeMode => _themeMode;

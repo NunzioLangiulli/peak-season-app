@@ -62,6 +62,7 @@ class FoodDatabase {
     this.carbsNoteMinGap = 1,
     this.carbsNoteGlossary = 'available_carbohydrates',
     this.claimRules = NutritionClaimRules.empty,
+    this.sourcesCount = 0,
   }) : byId = {for (final i in items) i.id: i};
 
   /// Starch (g per 100 g) from which the "available carbohydrates" note is
@@ -96,6 +97,9 @@ class FoodDatabase {
 
   /// `metadata.nutrition_claims_eu_rules`.
   final NutritionClaimRules claimRules;
+
+  /// Number of sources listed in `metadata.official_sources` (welcome tour).
+  final int sourcesCount;
 
   final List<FoodItem> items;
   final Map<String, FoodItem> byId;
@@ -327,6 +331,7 @@ class FoodRepository {
       vocabGlossaries: vocabGlossaries,
       footprintLevels: footprintLevels,
       claimRules: NutritionClaimRules.fromJson(meta['nutrition_claims_eu_rules']),
+      sourcesCount: ((meta['official_sources'] as List?) ?? const []).length,
       glossary: glossary,
       vocabulary: vocabulary,
       fieldHelp: fieldHelp,

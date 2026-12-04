@@ -151,6 +151,17 @@ class IconService {
     'settings.license': 'material:policy',
     'detail.section.allergens': 'material:warning',
     'detail.bioactive': 'svg:ui/bioactive',
+    // --- Welcome tour
+    'onboarding.welcome': 'svg:season/peak_season',
+    'onboarding.season': 'material:calendar_month',
+    'onboarding.method': 'material:verified',
+    'onboarding.detail': 'material:menu_book',
+    'onboarding.shopping': 'svg:ui/shopping_mode',
+    'onboarding.privacy': 'material:visibility_off',
+    'onboarding.open_source': 'material:code',
+    'onboarding.on_device': 'material:storage',
+    'onboarding.ready': 'material:auto_awesome',
+    'settings.tour': 'material:tips_and_updates',
   };
 }
 

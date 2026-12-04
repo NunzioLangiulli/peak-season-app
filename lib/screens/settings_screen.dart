@@ -12,6 +12,7 @@ import '../widgets/help_button.dart';
 import '../providers/settings_controller.dart';
 import '../widgets/pill_nav_bar.dart';
 import 'detail_sections_screen.dart';
+import 'onboarding_screen.dart';
 import 'sustainable_diet_screen.dart';
 import '../theme/icon_service.dart';
 import '../widgets/detail_parts.dart';
@@ -320,6 +321,16 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(AppPageRoute(builder: (_) => const DetailSectionsScreen())),
           ),
           header(s.about),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            leading: const SlotIcon('settings.tour'),
+            title: Text(s.tourTitle),
+            subtitle: Text(s.tourSub),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              AppPageRoute(builder: (_) => const OnboardingScreen(fromSettings: true)),
+            ),
+          ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             leading: const SlotIcon('settings.sustainable_diet'),

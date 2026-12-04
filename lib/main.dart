@@ -14,6 +14,7 @@ import 'providers/home_controller.dart';
 import 'providers/library_controller.dart';
 import 'providers/notification_controller.dart';
 import 'providers/settings_controller.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/root_shell.dart';
 import 'theme/app_backdrop.dart';
 import 'theme/app_theme.dart';
@@ -111,7 +112,10 @@ class PeakSeasonApp extends StatelessWidget {
               ),
             ),
           ),
-          home: const AppBackdrop(child: RootShell()),
+          // First launch: welcome tour, then the tabs.
+          home: settings.onboardingSeen
+              ? const AppBackdrop(child: RootShell())
+              : const AppBackdrop(child: OnboardingScreen()),
         ),
       ),
     );
