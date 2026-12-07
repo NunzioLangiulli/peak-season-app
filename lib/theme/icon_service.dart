@@ -162,6 +162,7 @@ class IconService {
     'onboarding.on_device': 'material:storage',
     'onboarding.ready': 'material:auto_awesome',
     'settings.tour': 'material:tips_and_updates',
+    'onboarding.climate_zone': 'material:map',
   };
 }
 

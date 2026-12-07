@@ -94,6 +94,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final theme = Theme.of(context);
     final pages = _pages;
     final last = _page == pages.length - 1;
+    // First launch: the climate zone screen follows, so "Next", not "Start".
+    final setupFollows = !widget.fromSettings && !context.read<SettingsController>().climateSetupDone;
 
     return Scaffold(
       body: SafeArea(
@@ -145,7 +147,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             duration: const Duration(milliseconds: 300),
                             curve: Curves.easeOutCubic,
                           ),
-                    child: Text(last ? s.onbStart : s.onbNext),
+                    child: Text(last && !setupFollows ? s.onbStart : s.onbNext),
                   ),
                 ],
               ),

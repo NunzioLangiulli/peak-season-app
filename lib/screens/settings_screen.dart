@@ -8,13 +8,13 @@ import '../models/app_enums.dart';
 import '../models/notification_prefs.dart';
 import '../theme/app_backdrop.dart';
 import '../widgets/source_badge.dart';
-import '../widgets/help_button.dart';
 import '../providers/settings_controller.dart';
 import '../widgets/pill_nav_bar.dart';
 import 'detail_sections_screen.dart';
 import 'onboarding_screen.dart';
 import 'sustainable_diet_screen.dart';
 import '../theme/icon_service.dart';
+import '../widgets/climate_zone_picker.dart';
 import '../widgets/detail_parts.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -147,59 +147,7 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (c) => st.setCustomColors(bottom: c),
             ),
           ],
-          header(
-            s.climateZone,
-            sub: s.climateZoneSub,
-            help: const HelpButton(field: 'seasonality.eufic_climatic_zones'),
-          ),
-          RadioGroup<ClimaticZone>(
-            groupValue: st.zone,
-            onChanged: (z) => st.setZone(z!),
-            child: Column(
-              children: [
-                for (final z in ClimaticZone.values)
-                  RadioListTile<ClimaticZone>(
-                    value: z,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    title: Text(s.zone(z)),
-                    subtitle: Text(
-                      (db.zoneCountries[z] ?? const []).map(s.country).join(', '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            child: st.zone != ClimaticZone.mediterranean
-                ? const SizedBox(width: double.infinity)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      header(
-                        s.macroArea,
-                        sub: s.macroAreaSub,
-                        help: const HelpButton(ids: ['italy_macro_areas']),
-                      ),
-                      RadioGroup<ItalyMacroArea>(
-                        groupValue: st.area,
-                        onChanged: (a) => st.setArea(a!),
-                        child: Column(
-                          children: [
-                            for (final a in ItalyMacroArea.values)
-                              RadioListTile<ItalyMacroArea>(
-                                value: a,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                                title: Text(s.area(a)),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
+          ClimateZonePicker(header: header),
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             title: TextWithHelp(s.approxSetting, helpIds: const ['seasonality_estimate'], helpSize: 18),
@@ -327,9 +275,8 @@ class SettingsScreen extends StatelessWidget {
             title: Text(s.tourTitle),
             subtitle: Text(s.tourSub),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              AppPageRoute(builder: (_) => const OnboardingScreen(fromSettings: true)),
-            ),
+            onTap: () =>
+                Navigator.of(context).push(AppPageRoute(builder: (_) => const OnboardingScreen(fromSettings: true))),
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -543,8 +490,8 @@ class _CheckUpdatesTileState extends State<_CheckUpdatesTile> {
           release == null
               ? s.updateError
               : release.isNewer
-                  ? s.updateAvailableBody(release.version, appVersion)
-                  : s.upToDate(appVersion),
+              ? s.updateAvailableBody(release.version, appVersion)
+              : s.upToDate(appVersion),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(s.close)),

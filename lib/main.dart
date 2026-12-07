@@ -14,6 +14,7 @@ import 'providers/home_controller.dart';
 import 'providers/library_controller.dart';
 import 'providers/notification_controller.dart';
 import 'providers/settings_controller.dart';
+import 'screens/climate_setup_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/root_shell.dart';
 import 'theme/app_backdrop.dart';
@@ -112,10 +113,12 @@ class PeakSeasonApp extends StatelessWidget {
               ),
             ),
           ),
-          // First launch: welcome tour, then the tabs.
-          home: settings.onboardingSeen
-              ? const AppBackdrop(child: RootShell())
-              : const AppBackdrop(child: OnboardingScreen()),
+          // First launch: welcome tour, climate zone, then the tabs.
+          home: !settings.onboardingSeen
+              ? const AppBackdrop(child: OnboardingScreen())
+              : !settings.climateSetupDone
+                  ? const AppBackdrop(child: ClimateSetupScreen())
+                  : const AppBackdrop(child: RootShell()),
         ),
       ),
     );

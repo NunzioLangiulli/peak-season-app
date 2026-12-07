@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,8 +10,19 @@ import '../models/notification_prefs.dart';
 /// Global preferences: language, theme, climate zone, notifications.
 /// Every change is saved immediately to `shared_preferences`.
 class SettingsController extends ChangeNotifier {
-  SettingsController(this._prefs) {
-    _language = AppLanguage.fromCode(_prefs.getString(_kLanguage));
+  /// [systemLanguage]: language code of the phone (default: the system
+  /// one), used only on the first launch.
+  SettingsController(this._prefs, {String? systemLanguage}) {
+    _onboardingSeen = _prefs.getBool(_kOnboardingSeen) ?? false;
+    final savedLanguage = _prefs.getString(_kLanguage);
+    if (savedLanguage == null && !_onboardingSeen) {
+      // First launch: the phone's language (Italian, or English for any
+      // other language). Saved, so it no longer follows the phone.
+      _language = languageFor(systemLanguage ?? PlatformDispatcher.instance.locale.languageCode);
+      _prefs.setString(_kLanguage, _language.name);
+    } else {
+      _language = AppLanguage.fromCode(savedLanguage);
+    }
     _themeMode = ThemeMode.values.firstWhere(
       (m) => m.name == _prefs.getString(_kTheme),
       orElse: () => ThemeMode.system,
@@ -27,8 +40,17 @@ class SettingsController extends ChangeNotifier {
     _palette = BackdropPalette.fromName(_prefs.getString(_kPalette));
     _customTop = _prefs.getInt(_kCustomTop) ?? defaultCustomTop;
     _customBottom = _prefs.getInt(_kCustomBottom) ?? defaultCustomBottom;
-    _onboardingSeen = _prefs.getBool(_kOnboardingSeen) ?? false;
+    // Climate zone screen after the tour, only on the first configuration:
+    // whoever already used the app (tour seen or a zone saved) skips it,
+    // also after an update. Saved at once, so closing the app between the
+    // tour and this screen does not skip it.
+    final setupDone = _prefs.getBool(_kClimateSetupDone);
+    _climateSetupDone = setupDone ?? (_onboardingSeen || _prefs.containsKey(_kZone));
+    if (setupDone == null) _prefs.setBool(_kClimateSetupDone, _climateSetupDone);
   }
+
+  /// App language for a phone language code: Italian, otherwise English.
+  static AppLanguage languageFor(String code) => code == 'it' ? AppLanguage.it : AppLanguage.en;
 
   /// Default colours of the custom palette (ARGB).
   static const defaultCustomTop = 0xFF66BB6A;
@@ -48,6 +70,7 @@ class SettingsController extends ChangeNotifier {
   static const _kCustomTop = 'backdropCustomTop';
   static const _kCustomBottom = 'backdropCustomBottom';
   static const _kOnboardingSeen = 'onboardingSeen';
+  static const _kClimateSetupDone = 'climateSetupDone';
 
   final SharedPreferences _prefs;
 
@@ -69,6 +92,17 @@ class SettingsController extends ChangeNotifier {
   late int _customTop;
   late int _customBottom;
   late bool _onboardingSeen;
+  late bool _climateSetupDone;
+
+  /// The climate zone has been confirmed on the screen after the tour.
+  bool get climateSetupDone => _climateSetupDone;
+
+  void setClimateSetupDone(bool v) {
+    if (v == _climateSetupDone) return;
+    _climateSetupDone = v;
+    _prefs.setBool(_kClimateSetupDone, v);
+    notifyListeners();
+  }
 
   /// The welcome tour has been completed or skipped (shown at first launch).
   bool get onboardingSeen => _onboardingSeen;

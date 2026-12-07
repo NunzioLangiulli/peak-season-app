@@ -387,6 +387,8 @@ class S {
   String get onbSkip => _c('onboarding.skip');
   String get onbNext => _c('onboarding.next');
   String get onbStart => _c('onboarding.start');
+  String get climateSetupTitle => _c('onboarding.climate_title');
+  String get climateSetupBody => _c('onboarding.climate_body');
 
   /// Page texts of the tour, composed at runtime: `onboarding.<page>_title`,
   /// `_body`, `_<i>_title`, `_<i>_text` (checked by test/onboarding_test.dart).
