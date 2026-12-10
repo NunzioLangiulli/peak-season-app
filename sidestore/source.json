@@ -18,6 +18,14 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "1.5.0",
+          "date": "2026-12-10T23:04:20Z",
+          "localizedDescription": "What's new in Peak Season 1.5.0: https://github.com/NunzioLangiulli/peak-season-app/releases/tag/v1.5.0",
+          "downloadURL": "https://github.com/NunzioLangiulli/peak-season-app/releases/download/v1.5.0/PeakSeason-1.5.0-unsigned.ipa",
+          "size": 108509584,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.4.2",
           "date": "2026-12-07T16:28:55Z",
           "localizedDescription": "What's new in Peak Season 1.4.2: https://github.com/NunzioLangiulli/peak-season-app/releases/tag/v1.4.2",
