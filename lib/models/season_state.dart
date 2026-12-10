@@ -1,6 +1,6 @@
 /// Seasonal state of a product in a month.
 ///
-/// The first six values match the `seasonality.*` codes in the database;
+/// The first seven values match the `seasonality.*` codes in the database;
 /// [unknown] is an app-only state, used when the chosen zone has no
 /// data (the database does not invent data, so neither does the app).
 enum SeasonState {
@@ -8,9 +8,13 @@ enum SeasonState {
   primizie('primizie', 1),
   inSeason('in_season', 2),
   endOfSeason('end_of_season', 3),
-  notApplicable('not_applicable', 4),
-  outOfSeason('out_of_season', 5),
-  unknown('unknown', 6);
+
+  /// Produce harvested in season and kept for a long time (cellar, store,
+  /// cold room, dried): available, but no longer being harvested.
+  fromStorage('from_storage', 4),
+  notApplicable('not_applicable', 5),
+  outOfSeason('out_of_season', 6),
+  unknown('unknown', 7);
 
   const SeasonState(this.code, this.sortRank);
 
@@ -34,6 +38,7 @@ enum SeasonState {
     inSeason,
     primizie,
     endOfSeason,
+    fromStorage,
     outOfSeason,
     notApplicable,
   ];
@@ -47,7 +52,8 @@ enum SeasonState {
       this == peakSeason ||
       this == primizie ||
       this == inSeason ||
-      this == endOfSeason;
+      this == endOfSeason ||
+      this == fromStorage;
 }
 
 /// 12-month calendar resolved for the user's chosen zone.

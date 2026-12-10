@@ -63,6 +63,7 @@ class FoodDatabase {
     this.carbsNoteGlossary = 'available_carbohydrates',
     this.claimRules = NutritionClaimRules.empty,
     this.sourcesCount = 0,
+    this.regionNames = const {},
   }) : byId = {for (final i in items) i.id: i};
 
   /// Starch (g per 100 g) from which the "available carbohydrates" note is
@@ -115,6 +116,9 @@ class FoodDatabase {
 
   /// `metadata.vocabulary`: campo -> codice -> {it, en}.
   final Map<String, Map<String, LocalizedText>> vocabulary;
+
+  /// Italian region names by ISTAT code (`metadata.italy_regions_legend.regions`).
+  final Map<String, LocalizedText> regionNames;
 
   /// `metadata.field_help`: field path -> glossary id.
   final Map<String, List<String>> fieldHelp;
@@ -332,6 +336,10 @@ class FoodRepository {
       footprintLevels: footprintLevels,
       claimRules: NutritionClaimRules.fromJson(meta['nutrition_claims_eu_rules']),
       sourcesCount: ((meta['official_sources'] as List?) ?? const []).length,
+      regionNames: {
+        for (final e in ((((meta['italy_regions_legend'] as Map?)?['regions']) as Map?) ?? const {}).entries)
+          if (e.value is Map) '${e.key}': LocalizedText.fromJson(e.value),
+      },
       glossary: glossary,
       vocabulary: vocabulary,
       fieldHelp: fieldHelp,

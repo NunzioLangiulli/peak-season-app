@@ -19,6 +19,7 @@ import '../widgets/food_actions.dart';
 import '../widgets/food_image.dart';
 import '../widgets/help_button.dart';
 import '../widgets/detail_parts.dart';
+import '../widgets/section_links.dart';
 import '../widgets/fullscreen_gallery.dart';
 import '../widgets/seasonality_three_dots.dart';
 import '../widgets/source_link_tile.dart';
@@ -45,10 +46,42 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   final _page = PageController();
   int _index = 0;
 
+  /// Section that a "?" link asked to open (see [SectionLinks]).
+  final _openRequest = ValueNotifier<DetailSection?>(null);
+
+  /// Places a "?" link can scroll to, by database field.
+  final _anchors = {for (final f in _linkTargets.keys) f: GlobalKey()};
+
+  /// Fields a glossary `section_links` can point to, with their section.
+  static const _linkTargets = {'nutrition_and_sustainability.culinary_waste_reduction': DetailSection.curiosities};
+
   @override
   void dispose() {
     _page.dispose();
+    _openRequest.dispose();
     super.dispose();
+  }
+
+  bool _canOpen(String field, FoodItem item, AppLanguage lang, DetailLayoutController layout) {
+    final section = _linkTargets[field];
+    return section != null && layout.visibleOrder.contains(section) && item.raw.text(field).of(lang).isNotEmpty;
+  }
+
+  void _open(String field) {
+    _openRequest.value = _linkTargets[field];
+    // after the sheet has closed and the section has opened
+    Future.delayed(const Duration(milliseconds: 320), () {
+      _openRequest.value = null;
+      final target = _anchors[field]?.currentContext;
+      if (target != null && target.mounted) {
+        Scrollable.ensureVisible(
+          target,
+          alignment: 0.15,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
   }
 
   @override
@@ -68,7 +101,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final state = calendar.at(month);
     final layout = context.watch<DetailLayoutController>();
 
-    return Scaffold(
+    final page = Scaffold(
       body: BottomEdgeFade(
         child: CustomScrollView(
           slivers: [
@@ -344,6 +377,7 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                           ),
                         ),
                         DetailSection.varieties => _VarietiesSection(item: item),
+                        DetailSection.productionItaly => _ProductionItalySection(item: item),
                         DetailSection.buyStore => _BuyStoreSection(item: item),
                         DetailSection.nutrition => _NutritionSection(item: item),
                         DetailSection.allergens => _AllergensSection(item: item),
@@ -365,7 +399,26 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
         ),
       ),
     );
+    return _DetailScope(
+      openRequest: _openRequest,
+      anchors: _anchors,
+      child: SectionLinks(canOpen: (f) => _canOpen(f, item, lang, layout), open: _open, child: page),
+    );
   }
+}
+
+/// What a "?" link needs inside the page: the section to open and the
+/// places to scroll to.
+class _DetailScope extends InheritedWidget {
+  const _DetailScope({required this.openRequest, required this.anchors, required super.child});
+
+  final ValueNotifier<DetailSection?> openRequest;
+  final Map<String, GlobalKey> anchors;
+
+  static _DetailScope? of(BuildContext context) => context.getInheritedWidgetOfExactType<_DetailScope>();
+
+  @override
+  bool updateShouldNotify(_DetailScope oldWidget) => false;
 }
 
 /// Calendar of another zone with real data, when the chosen zone has none.
@@ -426,6 +479,25 @@ class _Section extends StatefulWidget {
 
 class _SectionState extends State<_Section> {
   late bool _open = context.read<DetailLayoutController>().modeOf(widget.id) == SectionMode.open;
+  ValueNotifier<DetailSection?>? _request;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _request?.removeListener(_onRequest);
+    _request = _DetailScope.of(context)?.openRequest?..addListener(_onRequest);
+  }
+
+  @override
+  void dispose() {
+    _request?.removeListener(_onRequest);
+    super.dispose();
+  }
+
+  /// A "?" link points inside this section: open it if collapsed.
+  void _onRequest() {
+    if (_request?.value == widget.id && !_open) setState(() => _open = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -475,6 +547,7 @@ class _SectionState extends State<_Section> {
 String _sectionSlot(DetailSection d) => switch (d) {
   DetailSection.calendar => 'detail.section.calendar',
   DetailSection.varieties => 'detail.section.varieties',
+  DetailSection.productionItaly => 'detail.section.production_italy',
   DetailSection.buyStore => 'detail.section.buy_store',
   DetailSection.nutrition => 'detail.section.nutrition',
   DetailSection.allergens => 'detail.section.allergens',
@@ -720,6 +793,112 @@ class _VarietiesSection extends StatelessWidget {
           if (patCount > 0) ...[
             SubHeading('PAT', icon: 'detail.pat', field: 'nutrition_and_sustainability.traditional_products_pat'),
             Para(s.patCount(patCount, patRegions)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Number with the language's separators: "44,1" / "44.1", "1.214.956" / "1,214,956".
+String _formatNumber(num v, AppLanguage lang, {int decimals = 0}) {
+  final fixed = v.toStringAsFixed(decimals);
+  final parts = fixed.split('.');
+  final thousands = lang == AppLanguage.it ? '.' : ',';
+  final intPart = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => thousands);
+  if (parts.length == 1) return intPart;
+  return '$intPart${lang == AppLanguage.it ? ',' : '.'}${parts[1]}';
+}
+
+/// "Where It Is Grown in Italy": ISTAT production shares by macro-area and
+/// top regions (`production_italy`); hidden when the database has no figure.
+class _ProductionItalySection extends StatelessWidget {
+  const _ProductionItalySection({required this.item});
+  final FoodItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final lang = context.watch<SettingsController>().language;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final p = item.raw.obj('production_italy');
+    if (p.isEmpty) return const SizedBox.shrink();
+    final shares = (p['macro_area_share_pct'] as Map?) ?? const {};
+    final top = [...((p['top_regions'] as List?) ?? const []).whereType<Map>()];
+    final total = p['total_tonnes'] as num?;
+    final year = (p['year'] as num?)?.toInt();
+    final note = LocalizedText.fromJson(p['note']).of(lang);
+    final names = context.read<FoodDatabase>().regionNames;
+    final caption = theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35);
+
+    Widget areaRow(ItalyMacroArea a) {
+      final v = shares[a.dbKey] as num?;
+      if (v == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            RefIcon('svg:italy/${a.dbKey}', size: 24, color: cs.primary),
+            const SizedBox(width: 6),
+            SizedBox(width: 130, child: Text(s.area(a), style: theme.textTheme.labelMedium)),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: (v / 100).clamp(0, 1).toDouble(),
+                  minHeight: 10,
+                  color: cs.primary,
+                  backgroundColor: cs.surfaceContainerHighest,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 52,
+              child: Text(
+                '${_formatNumber(v, lang, decimals: 1)}%',
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return _Section(
+      id: DetailSection.productionItaly,
+      title: s.secProductionItaly,
+      helpField: 'production_italy',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (shares.isNotEmpty) ...[
+            Text(s.productionByArea, style: theme.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            for (final a in [ItalyMacroArea.nord, ItalyMacroArea.centro, ItalyMacroArea.sudIsole]) areaRow(a),
+          ],
+          if (top.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(s.productionTopRegions, style: theme.textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 2),
+            for (final (i, r) in top.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '${i + 1}. ${names['${r['region']}']?.of(lang) ?? '${r['region']}'} · '
+                  '${_formatNumber((r['share_pct'] as num?) ?? 0, lang, decimals: 1)}%',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+          ],
+          if (total != null && year != null) ...[
+            const SizedBox(height: 10),
+            Text(s.productionTotal(_formatNumber(total, lang), year), style: theme.textTheme.bodyMedium),
+          ],
+          // Only when one ISTAT figure covers several products (combined_with).
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(capitalizeFirst(note), style: caption),
           ],
         ],
       ),
@@ -1021,6 +1200,9 @@ class _NutritionSection extends StatelessWidget {
   }
 }
 
+/// First letter in capitals: every visible line starts with one.
+String capitalizeFirst(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
+
 class _SustainabilitySection extends StatelessWidget {
   const _SustainabilitySection({required this.item});
   final FoodItem item;
@@ -1036,7 +1218,13 @@ class _SustainabilitySection extends StatelessWidget {
     final water = r.number('$base.water_l_per_kg');
     final waterMin = r.number('$base.water_reference.min');
     final waterMax = r.number('$base.water_reference.max');
-    if (carbon == null && water == null) return const SizedBox.shrink();
+    // What you eat / usually discarded (nutrition_and_sustainability.edible_parts):
+    // each line only when the database has it.
+    const parts = 'nutrition_and_sustainability.edible_parts';
+    final eaten = capitalizeFirst(r.text('$parts.edible').of(lang));
+    final discarded = capitalizeFirst(r.text('$parts.discarded').of(lang));
+    final hasParts = eaten.isNotEmpty || discarded.isNotEmpty;
+    if (carbon == null && water == null && !hasParts) return const SizedBox.shrink();
     final beefC = r.number('$base.sustainability_rating.times_lower_than_beef_carbon')?.toInt();
     final tips = r.text('$base.sustainability_rating.tips').of(lang);
     // sustainability_rating.tips_topic (database) says when the sentence is
@@ -1086,35 +1274,36 @@ class _SustainabilitySection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (carbon != null)
-                  tile(
-                    'detail.carbon_footprint',
-                    s.carbonFootprint,
-                    '${carbon.toStringAsFixed(2)} kg CO₂e/kg',
-                    r.text('$base.sustainability_rating.carbon_label').of(lang),
-                    level(r.at('$base.sustainability_rating.carbon_level') as String?),
-                    'carbon_footprint',
-                  ),
-                if (carbon != null && water != null) const SizedBox(width: 8),
-                if (water != null)
-                  tile(
-                    'detail.water_footprint',
-                    s.waterFootprint,
-                    '${water.round()} L/kg',
-                    r.text('$base.sustainability_rating.water_label').of(lang),
-                    level(r.at('$base.sustainability_rating.water_level') as String?),
-                    'water_footprint',
-                    range: waterMin != null && waterMax != null && waterMax > waterMin
-                        ? s.waterRange(waterMin.round(), waterMax.round())
-                        : null,
-                  ),
-              ],
+          if (carbon != null || water != null)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (carbon != null)
+                    tile(
+                      'detail.carbon_footprint',
+                      s.carbonFootprint,
+                      '${carbon.toStringAsFixed(2)} kg CO₂e/kg',
+                      r.text('$base.sustainability_rating.carbon_label').of(lang),
+                      level(r.at('$base.sustainability_rating.carbon_level') as String?),
+                      'carbon_footprint',
+                    ),
+                  if (carbon != null && water != null) const SizedBox(width: 8),
+                  if (water != null)
+                    tile(
+                      'detail.water_footprint',
+                      s.waterFootprint,
+                      '${water.round()} L/kg',
+                      r.text('$base.sustainability_rating.water_label').of(lang),
+                      level(r.at('$base.sustainability_rating.water_level') as String?),
+                      'water_footprint',
+                      range: waterMin != null && waterMax != null && waterMax > waterMin
+                          ? s.waterRange(waterMin.round(), waterMax.round())
+                          : null,
+                    ),
+                ],
+              ),
             ),
-          ),
           if (beefC != null) ...[
             const SizedBox(height: 10),
             Row(
@@ -1132,6 +1321,31 @@ class _SustainabilitySection extends StatelessWidget {
               helpIds: greenhouseTip ? const ['greenhouse'] : const [],
               style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
             ),
+          ],
+          if (hasParts) ...[
+            SubHeading(
+              s.edibleParts,
+              icon: 'detail.edible_parts',
+              field: parts,
+              padding: EdgeInsets.only(top: carbon != null || water != null ? 12 : 0, bottom: 4),
+            ),
+            for (final (label, text) in [(s.ediblePartsEaten, eaten), (s.ediblePartsDiscarded, discarded)])
+              if (text.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$label: ',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: text),
+                      ],
+                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+                  ),
+                ),
           ],
         ],
       ),
@@ -1153,13 +1367,34 @@ class _GardenSection extends StatelessWidget {
     // another zone (or the generic Mediterranean one) the section is hidden
     // instead of showing the calendar of a different area.
     final areaKey = settings.zone == ClimaticZone.mediterranean ? settings.area.dbKey : null;
-    if (areaKey == null) return const SizedBox.shrink();
-    final area = item.raw.obj('agricultural_calendar_italy.$areaKey');
-    if (area.isEmpty) return const SizedBox.shrink();
+    final area = areaKey == null ? const <String, dynamic>{} : item.raw.obj('agricultural_calendar_italy.$areaKey');
     Set<int> months(String k) => {...((area[k] as List?) ?? const []).whereType<num>().map((e) => e.toInt() - 1)};
     final sowing = months('sowing_or_transplant_months');
     final harvest = months('harvest_months');
-    if (sowing.isEmpty && harvest.isEmpty) return const SizedBox.shrink();
+    final hasCalendar = sowing.isNotEmpty || harvest.isNotEmpty;
+    // Field growth stages (field_phenology, EFSA field trials, few products):
+    // the user's Italian macro-area, or the EUFIC zone outside Italy; stages
+    // without enough observations (null) are skipped.
+    final phen = item.raw.obj('field_phenology');
+    final phenVariants = [
+      for (final v in (phen['variants'] as List?) ?? const [])
+        if (v is Map)
+          (
+            label: LocalizedText.fromJson(v['crop_label']).of(lang),
+            stages: [
+              for (final st in (v['stages'] as List?) ?? const [])
+                if (st is Map)
+                  if (((areaKey != null ? st['italy'] : st['eufic_zones']) as Map?)?[areaKey ?? settings.zone.code]
+                      case final Map cell)
+                    (
+                      key: '${st['stage']}',
+                      label: LocalizedText.fromJson(st['label']).of(lang),
+                      months: {...((cell['months'] as List?) ?? const []).whereType<num>().map((m) => m.toInt() - 1)},
+                    ),
+            ].where((e) => e.months.isNotEmpty).toList(),
+          ),
+    ].where((v) => v.stages.isNotEmpty).toList();
+    if (!hasCalendar && phenVariants.isEmpty) return const SizedBox.shrink();
     // One row per phase the database knows (only the non-empty ones); the
     // combined "Sowing / Transplant" row only when there is no detail.
     final seedbed = months('seedbed_sowing_months');
@@ -1210,14 +1445,18 @@ class _GardenSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _AreaLabel(text: s.area(settings.area), area: settings.area),
+          if (areaKey != null)
+            _AreaLabel(text: s.area(settings.area), area: settings.area)
+          else
+            _AreaLabel(text: s.zone(settings.zone), zone: settings.zone),
           const SizedBox(height: 6),
-          const Row(
-            children: [
-              SizedBox(width: 110),
-              Expanded(child: _MonthInitials()),
-            ],
-          ),
+          if (hasCalendar)
+            const Row(
+              children: [
+                SizedBox(width: 110),
+                Expanded(child: _MonthInitials()),
+              ],
+            ),
           if (detailed) ...[
             if (seedbed.isNotEmpty) bar(s.seedbedSowing, seedbed, const Color(0xFFBCAAA4)),
             if (direct.isNotEmpty) bar(s.directSowing, direct, const Color(0xFF8D6E63)),
@@ -1228,11 +1467,43 @@ class _GardenSection extends StatelessWidget {
             if (e.months.isNotEmpty && e.label.isNotEmpty) bar(e.label, e.months, const Color(0xFF7E57C2)),
           if (harvest.isNotEmpty) bar(s.harvest, harvest, const Color(0xFF43A047)),
           if (notes.isNotEmpty) ...[const SizedBox(height: 10), Para(notes)],
+          if (phenVariants.isNotEmpty) ...[
+            SubHeading(
+              s.fieldPhenology,
+              icon: 'detail.field_phenology',
+              field: 'field_phenology',
+              padding: EdgeInsets.only(top: hasCalendar ? 12 : 0, bottom: 2),
+            ),
+            const Row(
+              children: [
+                SizedBox(width: 110),
+                Expanded(child: _MonthInitials()),
+              ],
+            ),
+            for (final v in phenVariants) ...[
+              if (phenVariants.length > 1 && v.label.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(v.label, style: theme.textTheme.labelLarge),
+                ),
+              for (final st in v.stages) bar(st.label, st.months, _stageColor(st.key)),
+            ],
+          ],
         ],
       ),
     );
   }
 }
+
+/// Bar colour of a field growth stage (sowing and harvest as in the garden calendar).
+Color _stageColor(String stage) => switch (stage) {
+  'sowing' => const Color(0xFF8D6E63),
+  'emergence' => const Color(0xFF9CCC65),
+  'flowering' => const Color(0xFFEC407A),
+  'ripeness' => const Color(0xFFFFA000),
+  'harvest' => const Color(0xFF43A047),
+  _ => const Color(0xFF7E57C2),
+};
 
 /// "Allergens" section: the EU allergens (Reg. 1169/2011 Annex II) of the
 /// product; the whole section is hidden when there are none.
@@ -1424,7 +1695,12 @@ class _CuriositiesSection extends StatelessWidget {
             para(benefits, 'nutrition_and_sustainability.health_benefits_and_curiosities'),
           ],
           if (waste.isNotEmpty) ...[
-            SubHeading(s.antiWaste, icon: 'detail.zero_waste'),
+            // target of the "Zero Waste" link in the "?" sheets
+            SubHeading(
+              s.antiWaste,
+              key: _DetailScope.of(context)?.anchors['nutrition_and_sustainability.culinary_waste_reduction'],
+              icon: 'detail.zero_waste',
+            ),
             para(waste, 'nutrition_and_sustainability.culinary_waste_reduction'),
           ],
         ],

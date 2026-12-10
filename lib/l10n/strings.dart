@@ -95,6 +95,7 @@ class S {
     SeasonState.inSeason => _c('filters.state.in_season'),
     SeasonState.peakSeason => _c('filters.state.peak_season'),
     SeasonState.endOfSeason => _c('filters.state.end_of_season'),
+    SeasonState.fromStorage => _c('filters.state.from_storage'),
     SeasonState.outOfSeason => _c('filters.state.out_of_season'),
     SeasonState.notApplicable => _c('filters.state.not_applicable'),
     SeasonState.unknown => _c('filters.state.unknown'),
@@ -296,6 +297,7 @@ class S {
   String sectionTitle(DetailSection d) => switch (d) {
     DetailSection.calendar => seasonCalendar,
     DetailSection.varieties => secVarieties,
+    DetailSection.productionItaly => secProductionItaly,
     DetailSection.buyStore => secBuyStore,
     DetailSection.nutrition => secNutrition,
     DetailSection.allergens => secAllergens,
@@ -317,6 +319,11 @@ class S {
   String get detailSectionsHint => _c('settings.detail_sections_hint');
   String get restoreDefaults => _c('settings.restore_defaults');
   String get secVarieties => _c('detail.sec_varieties');
+  String get secProductionItaly => _c('detail.sec_production_italy');
+  String get productionByArea => _c('detail.production_by_area');
+  String get productionTopRegions => _c('detail.production_top_regions');
+  String productionTotal(String tonnes, int year) => _c('detail.production_total', {'tonnes': tonnes, 'year': year});
+  String get fieldPhenology => _c('detail.field_phenology');
   String get secBuyStore => _c('detail.sec_buy_store');
   String get secNutrition => _c('detail.sec_nutrition');
   String get secSustainability => _c('detail.sec_sustainability');
@@ -382,6 +389,9 @@ class S {
   String waterRange(int min, int max) => _c('detail.water_range', {'min': min, 'max': max});
   String get secAllergens => _c('detail.sec_allergens');
   String get bioactive => _c('detail.bioactive');
+  String get edibleParts => _c('detail.edible_parts');
+  String get ediblePartsEaten => _c('detail.edible_parts_eaten');
+  String get ediblePartsDiscarded => _c('detail.edible_parts_discarded');
 
   // --- Welcome tour -------------------------------------------------------
   String get onbSkip => _c('onboarding.skip');

@@ -35,6 +35,7 @@ class GlossaryEntry {
     required this.text,
     required this.sources,
     required this.seeAlso,
+    this.sectionLinks = const [],
   });
 
   final String id;
@@ -46,6 +47,10 @@ class GlossaryEntry {
   final LocalizedText text;
   final List<GlossarySource> sources;
   final List<String> seeAlso;
+
+  /// Words of [text] that open a section of the product page
+  /// (`section_links`: the word in IT/EN and the field it points to).
+  final List<({LocalizedText text, String field})> sectionLinks;
 
   factory GlossaryEntry.fromJson(String id, Map json) => GlossaryEntry(
         id: id,
@@ -66,6 +71,11 @@ class GlossaryEntry {
               ),
         ],
         seeAlso: [...((json['see_also'] as List?) ?? const []).map((e) => e.toString())],
+        sectionLinks: [
+          for (final l in (json['section_links'] as List?) ?? const [])
+            if (l is Map && l['field'] is String)
+              (text: LocalizedText.fromJson(l['text']), field: l['field'] as String),
+        ],
       );
 }
 

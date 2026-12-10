@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum DetailSection {
   calendar,
   varieties,
+  productionItaly,
   buyStore,
   nutrition,
   allergens,

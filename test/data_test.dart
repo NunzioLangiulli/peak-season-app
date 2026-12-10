@@ -5,6 +5,7 @@ import 'package:peak_season/data/food_repository.dart';
 import 'package:peak_season/data/seasonality_resolver.dart';
 import 'package:peak_season/models/app_enums.dart';
 import 'package:peak_season/models/food_item.dart';
+import 'package:peak_season/models/glossary.dart';
 import 'package:peak_season/models/season_state.dart';
 import 'package:peak_season/providers/home_controller.dart';
 import 'package:peak_season/providers/library_controller.dart';
@@ -29,7 +30,8 @@ void main() {
     expect(garlic.cardShortStorage.of(AppLanguage.en), isNotEmpty);
     expect(garlic.shoppingListPreview.of(AppLanguage.it), isNotEmpty);
     expect(garlic.seasonality.italyMacroAreas.keys, containsAll(['nord', 'centro', 'sud_isole']));
-    expect(db.seasonLegend.length, 6);
+    expect(db.seasonLegend.length, 7); // includes from_storage
+    expect(db.seasonLegend[SeasonState.fromStorage]?.description.it, isNotEmpty);
     expect(db.zoneCountries[ClimaticZone.mediterranean], contains('Italy'));
     expect(db.sustainableDiet.text.it, isNotEmpty);
   });
@@ -203,5 +205,81 @@ void main() {
   test('family names and reference order from the database', () {
     expect(db.familyName('Solanaceae').it, 'Solanacee');
     expect(db.referenceOrder.first, 'italy_national');
+  });
+
+  test('edible parts: texts resolved in IT and EN, null or partial for some products', () {
+    var withParts = 0, both = 0;
+    for (final i in db.items) {
+      const base = 'nutrition_and_sustainability.edible_parts';
+      if (i.raw.at(base) == null) continue;
+      withParts++;
+      final eaten = i.raw.text('$base.edible');
+      final discarded = i.raw.text('$base.discarded');
+      expect(eaten.it.isNotEmpty || discarded.it.isNotEmpty, isTrue, reason: i.id);
+      for (final t in [eaten, discarded]) {
+        if (t.it.isEmpty) continue;
+        expect(t.en, isNotEmpty, reason: i.id);
+        expect('${t.it}${t.en}', isNot(contains('corpus_ref')), reason: i.id);
+      }
+      if (eaten.it.isNotEmpty && discarded.it.isNotEmpty) both++;
+    }
+    expect(withParts, greaterThan(0));
+    expect(withParts, lessThan(db.items.length)); // the row hides when missing
+    expect(both, greaterThan(0));
+    expect(db.fieldHelp["nutrition_and_sustainability.edible_parts"], ["edible_parts", "edible_portion"]);
+  });
+
+  test('production_italy: macro-area shares, top regions with names, null for some products', () {
+    var withData = 0;
+    for (final i in db.items) {
+      final p = i.raw.obj('production_italy');
+      if (p.isEmpty) continue;
+      withData++;
+      final shares = (p['macro_area_share_pct'] as Map).values.cast<num>();
+      expect(shares.fold<num>(0, (a, b) => a + b), closeTo(100, 0.5), reason: i.id);
+      final top = (p['top_regions'] as List).cast<Map>();
+      expect(top.length, inInclusiveRange(1, 3), reason: i.id);
+      for (final r in top) {
+        expect(db.regionNames['${r['region']}']?.it, isNotEmpty, reason: '${i.id} ${r['region']}');
+        expect(db.regionNames['${r['region']}']?.en, isNotEmpty, reason: '${i.id} ${r['region']}');
+      }
+      expect(i.raw.text('production_italy.istat_crop_label').en, isNotEmpty, reason: i.id);
+      if ((p['combined_with'] as List).isNotEmpty) {
+        expect(i.raw.text('production_italy.note').it, isNotEmpty, reason: i.id);
+      }
+    }
+    expect(withData, greaterThan(0));
+    expect(withData, lessThan(db.items.length)); // the section hides when missing
+  });
+
+  test('field_phenology: stages with months and labels, only for a few products', () {
+    final withData = [for (final i in db.items) if (i.raw.obj('field_phenology').isNotEmpty) i];
+    expect(withData, isNotEmpty);
+    expect(withData.length, lessThan(db.items.length));
+    for (final i in withData) {
+      final variants = (i.raw.obj('field_phenology')['variants'] as List).cast<Map>();
+      expect(variants, isNotEmpty, reason: i.id);
+      for (final v in variants) {
+        for (final st in (v['stages'] as List).cast<Map>()) {
+          expect(LocalizedText.fromJson(st['label']).en, isNotEmpty, reason: i.id);
+          for (final cell in [...(st['italy'] as Map).values, ...(st['eufic_zones'] as Map).values]) {
+            if (cell == null) continue;
+            for (final m in (cell as Map)['months'] as List) {
+              expect(m, inInclusiveRange(1, 12), reason: i.id);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('glossary section_links: "Cosa Si Mangia" links the Zero Waste section, word in both texts', () {
+    final e = db.entries(['edible_parts']).single;
+    expect(e.sectionLinks, isNotEmpty);
+    for (final l in e.sectionLinks) {
+      expect(l.field, 'nutrition_and_sustainability.culinary_waste_reduction');
+      expect(e.text.it, contains(l.text.it));
+      expect(e.text.en, contains(l.text.en));
+    }
   });
 }

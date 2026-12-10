@@ -7,6 +7,7 @@ import '../models/glossary.dart';
 import '../providers/settings_controller.dart';
 import 'europe_zones_map.dart';
 import 'help_text.dart';
+import 'section_links.dart';
 import 'season_legend_sheet.dart';
 import 'source_link_tile.dart';
 
@@ -87,9 +88,12 @@ class HelpExtra {
 
 /// Sheet with one or more glossary entries; "See also" opens the linked entries.
 class HelpSheet extends StatelessWidget {
-  const HelpSheet({super.key, required this.entries, this.extra, this.showLegend = false});
+  const HelpSheet({super.key, required this.entries, this.extra, this.showLegend = false, this.links});
 
   final List<GlossaryEntry> entries;
+
+  /// Links to the sections of the product page below (null elsewhere).
+  final SectionLinks? links;
   final HelpExtra? extra;
   final bool showLegend;
 
@@ -98,13 +102,17 @@ class HelpSheet extends StatelessWidget {
     List<GlossaryEntry> entries, {
     HelpExtra? extra,
     bool showLegend = false,
-  }) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => HelpSheet(entries: entries, extra: extra, showLegend: showLegend),
-      );
+    SectionLinks? links,
+  }) {
+    // read here: the sheet is a new route, outside the product page
+    final l = links ?? SectionLinks.maybeOf(context);
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => HelpSheet(entries: entries, extra: extra, showLegend: showLegend, links: l),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +164,20 @@ class HelpSheet extends StatelessWidget {
               const EuropeZonesMap(),
               const SizedBox(height: 12),
             ],
-            HelpText(e.text.of(lang)),
+            HelpText(
+              e.text.of(lang),
+              links: [
+                for (final l in e.sectionLinks)
+                  if (links?.canOpen(l.field) ?? false)
+                    (
+                      word: l.text.of(lang),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        links!.open(l.field);
+                      },
+                    ),
+              ],
+            ),
             if (e.sources.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(s.sources, style: theme.textTheme.labelLarge),
@@ -183,7 +204,7 @@ class HelpSheet extends StatelessWidget {
                     ActionChip(
                       visualDensity: VisualDensity.compact,
                       label: Text(other.term.of(lang)),
-                      onPressed: () => HelpSheet.show(context, [other]),
+                      onPressed: () => HelpSheet.show(context, [other], links: links),
                     ),
                 ],
               ),

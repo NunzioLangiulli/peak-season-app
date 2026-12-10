@@ -16,6 +16,8 @@ class SeasonPalette {
       SeasonState.inSeason => dark ? const Color(0xFF66BB6A) : const Color(0xFF4CAF50),
       SeasonState.peakSeason => dark ? const Color(0xFF2E7D32) : const Color(0xFF1B5E20),
       SeasonState.endOfSeason => dark ? const Color(0xFFFFCA28) : const Color(0xFFFFB300),
+      // brown chosen by the owner on 2026-12-10 (database colour #8D6E63)
+      SeasonState.fromStorage => dark ? const Color(0xFFA1887F) : const Color(0xFF8D6E63),
       SeasonState.outOfSeason => dark ? const Color(0xFFEF6F6C) : const Color(0xFFE05A55),
       SeasonState.notApplicable => dark ? const Color(0xFF42A5F5) : const Color(0xFF1E88E5),
       SeasonState.unknown => dark ? const Color(0xFF4A4F4A) : const Color(0xFFD5D8D2),

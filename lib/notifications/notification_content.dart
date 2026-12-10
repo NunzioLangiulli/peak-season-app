@@ -110,8 +110,14 @@ class NotificationContentBuilder {
     HomeController.sortBySeason(entries, month, language);
     final payload = hasList ? NotificationPayload.openShopping : NotificationPayload.openSeason;
 
-    // Order chosen by the owner: peak, in season, (early,) end of season.
-    const groups = [SeasonState.peakSeason, SeasonState.inSeason, SeasonState.primizie, SeasonState.endOfSeason];
+    // Order chosen by the owner: peak, in season, (early,) end of season, from storage.
+    const groups = [
+      SeasonState.peakSeason,
+      SeasonState.inSeason,
+      SeasonState.primizie,
+      SeasonState.endOfSeason,
+      SeasonState.fromStorage,
+    ];
     final lines = <String>[];
     // Own line for the list, first: the bold alone was not visible on every
     // phone. Products already picked up are left out.
