@@ -45,6 +45,8 @@ class FoodDetailScreen extends StatefulWidget {
 class _FoodDetailScreenState extends State<FoodDetailScreen> {
   final _page = PageController();
   int _index = 0;
+  // iOS back button: shown while the photo is on screen, hidden once scrolled past it.
+  bool _backVisible = true;
 
   /// Section that a "?" link asked to open (see [SectionLinks]).
   final _openRequest = ValueNotifier<DetailSection?>(null);
@@ -101,23 +103,22 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
     final state = calendar.at(month);
     final layout = context.watch<DetailLayoutController>();
 
-    final page = Scaffold(
-      body: BottomEdgeFade(
+    // Back navigation: Android uses the system gesture / buttons, so no
+    // on-screen button. iOS keeps a small round button over the photo that
+    // fades out once the photo scrolls away (the edge swipe always works). The pinned bar is only as tall as the status bar,
+    // so the system icons stay readable without a full-width toolbar.
+    final showBack = theme.platform == TargetPlatform.iOS;
+    final scroll = BottomEdgeFade(
         child: CustomScrollView(
           slivers: [
             SliverAppBar(
               pinned: true,
               stretch: true,
               expandedHeight: 300,
+              toolbarHeight: 0,
+              automaticallyImplyLeading: false,
               backgroundColor: (theme.brightness == Brightness.dark ? Colors.black : const Color(0xFFF3F5EE))
                   .withValues(alpha: 0.86),
-              leading: Padding(
-                padding: const EdgeInsets.all(6),
-                child: CircleAvatar(
-                  backgroundColor: Colors.black.withValues(alpha: 0.35),
-                  child: const BackButton(color: Colors.white),
-                ),
-              ),
               flexibleSpace: FlexibleSpaceBar(
                 background: Stack(
                   fit: StackFit.expand,
@@ -397,6 +398,43 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
             ),
           ],
         ),
+      );
+    final page = Scaffold(
+      body: Stack(
+        children: [
+          if (showBack)
+            NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+                  final visible = n.metrics.pixels < 300 - MediaQuery.paddingOf(context).top - 56;
+                  if (visible != _backVisible) setState(() => _backVisible = visible);
+                }
+                return false;
+              },
+              child: scroll,
+            )
+          else
+            scroll,
+          if (showBack)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 6,
+              left: 6,
+              child: IgnorePointer(
+                ignoring: !_backVisible,
+                child: AnimatedOpacity(
+                  opacity: _backVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black.withValues(alpha: 0.35),
+                      child: const BackButton(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
     return _DetailScope(
