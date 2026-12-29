@@ -2,11 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
-import '../models/app_enums.dart';
 import '../models/food_item.dart';
 import '../providers/home_controller.dart';
 import '../providers/library_controller.dart';
-import '../providers/settings_controller.dart';
 import 'food_actions.dart';
 import 'food_image.dart';
 import 'seasonality_three_dots.dart';
@@ -22,7 +20,7 @@ const homeGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
   childAspectRatio: 0.74,
 );
 
-/// Piccoli badge sovrapposti in alto a sinistra: DOP/IGP e "nascosto".
+/// Small badges over the top left corner: PDO/PGI and "hidden".
 class _TopLeftBadges extends StatelessWidget {
   const _TopLeftBadges({required this.item});
   final FoodItem item;
@@ -66,7 +64,7 @@ class FoodGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.select<SettingsController, AppLanguage>((s) => s.language);
+    final lang = context.lang;
     final month = context.select<HomeController, int>((h) => h.month);
     final item = entry.item;
     final theme = Theme.of(context);
@@ -111,7 +109,7 @@ class FoodGridCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _StorageLine(item: item, maxLines: 1),
+                  _StorageLine(item: item),
                 ],
               ),
             ),
@@ -123,13 +121,12 @@ class FoodGridCard extends StatelessWidget {
 }
 
 class _StorageLine extends StatelessWidget {
-  const _StorageLine({required this.item, this.maxLines = 1});
+  const _StorageLine({required this.item});
   final FoodItem item;
-  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.select<SettingsController, AppLanguage>((s) => s.language);
+    final lang = context.lang;
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return Row(
@@ -143,7 +140,7 @@ class _StorageLine extends StatelessWidget {
         Expanded(
           child: Text(
             item.cardShortStorage.of(lang),
-            maxLines: maxLines,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: color, height: 1.25),
           ),
@@ -158,9 +155,11 @@ class FoodListCard extends StatelessWidget {
   const FoodListCard({super.key, required this.entry});
   final FoodEntry entry;
 
+  static const _photoWidth = 108.0;
+
   @override
   Widget build(BuildContext context) {
-    final lang = context.select<SettingsController, AppLanguage>((s) => s.language);
+    final lang = context.lang;
     final month = context.select<HomeController, int>((h) => h.month);
     final item = entry.item;
     final theme = Theme.of(context);
@@ -171,84 +170,83 @@ class FoodListCard extends StatelessWidget {
       child: InkWell(
         onTap: () => FoodNavigation.openDetail(context, item),
         onLongPress: () => FoodNavigation.showQuickActions(context, item),
-        // the photo covers the whole left side of the card, whatever its height
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 108,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Hero(
-                      tag: 'food-${item.id}',
-                      child: FoodImage(item: item),
-                    ),
-                    Positioned(top: 6, left: 6, child: _TopLeftBadges(item: item)),
-                  ],
-                ),
+        // The text gives the card its height; the photo covers the whole left side.
+        child: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: _photoWidth,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Hero(
+                    tag: 'food-${item.id}',
+                    child: FoodImage(item: item),
+                  ),
+                  Positioned(top: 6, left: 6, child: _TopLeftBadges(item: item)),
+                ],
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(_photoWidth + 12, 10, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.name.of(lang),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(height: 1.15),
-                            ),
-                          ),
-                          SeasonalityThreeDots(calendar: entry.calendar, month: month),
-                          const SizedBox(width: 6),
-                          _CompactToggles(item: item),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          _InfoPill(
-                            icon: storageSlot(item.primaryLocation),
-                            text: item.cardShortStorage.of(lang),
-                            color: cs.secondaryContainer,
-                            onColor: cs.onSecondaryContainer,
-                          ),
-                          RipeningTypeLabel(item: item, compact: true),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      // "How to Choose the Best": the icon says what the text refers to.
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: SlotIcon('home.list_card_how_to_choose', size: 15, color: cs.primary),
-                              ),
-                            ),
-                            TextSpan(text: item.shoppingListPreview.of(lang)),
-                          ],
+                      Expanded(
+                        child: Text(
+                          item.name.of(lang),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(height: 1.15),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
+                      SeasonalityThreeDots(calendar: entry.calendar, month: month),
+                      const SizedBox(width: 6),
+                      _CompactToggles(item: item),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      TagPill(
+                        compact: true,
+                        icon: storageSlot(item.primaryLocation),
+                        text: item.cardShortStorage.of(lang),
+                        background: cs.secondaryContainer,
+                        foreground: cs.onSecondaryContainer,
+                      ),
+                      RipeningTypeLabel(item: item, compact: true),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  // "How to Choose the Best": the icon says what the text refers to.
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: SlotIcon('home.list_card_how_to_choose', size: 15, color: cs.primary),
+                          ),
+                        ),
+                        TextSpan(text: item.shoppingListPreview.of(lang)),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -263,9 +261,8 @@ class _CompactToggles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lib = context.watch<LibraryController>();
-    final inList = lib.isInShoppingList(item.id);
-    final fav = lib.isFavorite(item.id);
+    final lib = context.read<LibraryController>();
+    final (inList, fav) = context.libraryStateOf(item.id);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     Widget btn(String i, Color c, String tip, VoidCallback onTap) => IconButton(
       visualDensity: VisualDensity.compact,
@@ -294,17 +291,4 @@ class _CompactToggles extends StatelessWidget {
       ],
     );
   }
-}
-
-class _InfoPill extends StatelessWidget {
-  const _InfoPill({required this.icon, required this.text, required this.color, required this.onColor});
-
-  final String icon;
-  final String text;
-  final Color color;
-  final Color onColor;
-
-  @override
-  Widget build(BuildContext context) =>
-      TagPill(compact: true, icon: icon, text: text, background: color, foreground: onColor);
 }

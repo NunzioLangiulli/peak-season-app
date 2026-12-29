@@ -97,22 +97,18 @@ class SettingsController extends ChangeNotifier {
   /// The climate zone has been confirmed on the screen after the tour.
   bool get climateSetupDone => _climateSetupDone;
 
-  void setClimateSetupDone(bool v) {
-    if (v == _climateSetupDone) return;
+  void setClimateSetupDone(bool v) => _update(_climateSetupDone, v, () {
     _climateSetupDone = v;
     _prefs.setBool(_kClimateSetupDone, v);
-    notifyListeners();
-  }
+  });
 
   /// The welcome tour has been completed or skipped (shown at first launch).
   bool get onboardingSeen => _onboardingSeen;
 
-  void setOnboardingSeen(bool v) {
-    if (v == _onboardingSeen) return;
+  void setOnboardingSeen(bool v) => _update(_onboardingSeen, v, () {
     _onboardingSeen = v;
     _prefs.setBool(_kOnboardingSeen, v);
-    notifyListeners();
-  }
+  });
 
   AppLanguage get language => _language;
   ThemeMode get themeMode => _themeMode;
@@ -142,95 +138,89 @@ class SettingsController extends ChangeNotifier {
   SeasonalityResolver get resolver =>
       SeasonalityResolver(zone: _zone, area: _area, allowApproximate: _allowApproximate);
 
-  void setLanguage(AppLanguage v) {
-    if (v == _language) return;
+  void setLanguage(AppLanguage v) => _update(_language, v, () {
     _language = v;
     _prefs.setString(_kLanguage, v.name);
-    notifyListeners();
-  }
+  });
 
-  void setThemeMode(ThemeMode v) {
-    if (v == _themeMode) return;
+  void setThemeMode(ThemeMode v) => _update(_themeMode, v, () {
     _themeMode = v;
     _prefs.setString(_kTheme, v.name);
-    notifyListeners();
-  }
+  });
 
-  void setZone(ClimaticZone v) {
-    if (v == _zone) return;
+  void setZone(ClimaticZone v) => _update(_zone, v, () {
     _zone = v;
     _prefs.setString(_kZone, v.code);
-    notifyListeners();
-  }
+  });
 
-  void setArea(ItalyMacroArea v) {
-    if (v == _area) return;
+  void setArea(ItalyMacroArea v) => _update(_area, v, () {
     _area = v;
     _prefs.setString(_kArea, v.code);
-    notifyListeners();
-  }
+  });
 
-  void setAllowApproximate(bool v) {
+  void setAllowApproximate(bool v) => _update(_allowApproximate, v, () {
     _allowApproximate = v;
     _prefs.setBool(_kApprox, v);
-    notifyListeners();
-  }
+  });
 
-  void setPeakNotifMode(PeakNotifMode v) {
+  void setPeakNotifMode(PeakNotifMode v) => _update(_peakNotifMode, v, () {
     _peakNotifMode = v;
     _prefs.setString(_kPeakNotif, v.name);
-    notifyListeners();
-  }
+  });
 
-  void setShoppingListMode(ShoppingNotifListMode v) {
+  void setShoppingListMode(ShoppingNotifListMode v) => _update(_shoppingListMode, v, () {
     _shoppingListMode = v;
     _prefs.setString(_kShoppingListMode, v.name);
-    notifyListeners();
-  }
+  });
 
-  void setShoppingShowOtherItems(bool v) {
+  void setShoppingShowOtherItems(bool v) => _update(_shoppingShowOtherItems, v, () {
     _shoppingShowOtherItems = v;
     _prefs.setBool(_kShoppingShowOtherItems, v);
-    notifyListeners();
-  }
+  });
 
-  void setShoppingFullList(bool v) {
+  void setShoppingFullList(bool v) => _update(_shoppingFullList, v, () {
     _shoppingFullList = v;
     _prefs.setBool(_kShoppingFullList, v);
-    notifyListeners();
-  }
+  });
 
-  void setStorageTipsAfterShopping(bool v) {
+  void setStorageTipsAfterShopping(bool v) => _update(_storageTipsAfterShopping, v, () {
     _storageTipsAfterShopping = v;
     _prefs.setBool(PrefKeys.storageTipsAfterShopping, v);
-    notifyListeners();
-  }
+  });
 
-  void setStorageTipsDelay(int minutes) {
+  void setStorageTipsDelay(int minutes) => _update(_storageTipsDelay, minutes, () {
     _storageTipsDelay = minutes;
     _prefs.setInt(PrefKeys.storageTipsDelayMinutes, minutes);
-    notifyListeners();
-  }
+  });
 
-  void setFrost(double v) {
-    _frost = v.clamp(0, 1);
+  void setFrost(double v) => _update(_frost, v.clamp(0.0, 1.0), () {
+    _frost = v.clamp(0.0, 1.0);
     _prefs.setDouble(_kFrost, _frost);
-    notifyListeners();
-  }
+  });
 
-  void setPalette(BackdropPalette v) {
+  void setPalette(BackdropPalette v) => _update(_palette, v, () {
     _palette = v;
     _prefs.setString(_kPalette, v.name);
-    notifyListeners();
+  });
+
+  /// Picks the custom palette too.
+  void setCustomColors({int? top, int? bottom}) {
+    final next = (top ?? _customTop, bottom ?? _customBottom, BackdropPalette.custom);
+    _update((_customTop, _customBottom, _palette), next, () {
+      _customTop = next.$1;
+      _customBottom = next.$2;
+      _palette = next.$3;
+      _prefs.setInt(_kCustomTop, _customTop);
+      _prefs.setInt(_kCustomBottom, _customBottom);
+      _prefs.setString(_kPalette, _palette.name);
+    });
   }
 
-  void setCustomColors({int? top, int? bottom}) {
-    if (top != null) _customTop = top;
-    if (bottom != null) _customBottom = bottom;
-    _prefs.setInt(_kCustomTop, _customTop);
-    _prefs.setInt(_kCustomBottom, _customBottom);
-    _palette = BackdropPalette.custom;
-    _prefs.setString(_kPalette, _palette.name);
+  /// Applies (and saves) a setting only if it really changes: every
+  /// notification rebuilds the screens that use it.
+  void _update<T>(T current, T next, VoidCallback apply) {
+    if (next == current) return;
+    apply();
     notifyListeners();
   }
 }

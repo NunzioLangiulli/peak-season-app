@@ -6,7 +6,6 @@ import '../l10n/strings.dart';
 import '../models/food_item.dart';
 import '../models/glossary.dart';
 import '../providers/library_controller.dart';
-import '../providers/settings_controller.dart';
 import '../widgets/food_actions.dart';
 import '../widgets/food_image.dart';
 import '../widgets/storage_summary.dart';
@@ -19,52 +18,35 @@ import '../theme/screen_edges.dart';
 /// (`metadata.ethylene_rules`): pair A-B only if B is in
 /// `keep_away_from` of A (strong producers), not from `produces_ethylene` alone.
 /// Sorted by number of products involved.
-List<({FoodItem producer, List<FoodItem> sensitive})> ethyleneConflicts(List<FoodItem> items) {
-  const base = 'ripening_and_storage.ethylene_compatibility';
-  final map = <String, Set<FoodItem>>{};
-  final byId = {for (final i in items) i.id: i};
-  for (final a in items) {
-    final away = a.raw.list('$base.keep_away_from').map((e) => '$e').toSet();
-    for (final b in items) {
-      if (a.id == b.id) continue;
-      if (away.contains(b.id)) {
-        (map[b.id] ??= {}).add(a);
-      }
+List<EthyleneConflict> ethyleneConflicts(List<FoodItem> items) {
+  final byProducer = <FoodItem, List<FoodItem>>{};
+  for (final sensitive in items) {
+    final away = sensitive.raw.list('ripening_and_storage.ethylene_compatibility.keep_away_from').toSet();
+    for (final producer in items) {
+      if (producer != sensitive && away.contains(producer.id)) (byProducer[producer] ??= []).add(sensitive);
     }
   }
-  final out = [for (final e in map.entries) (producer: byId[e.key]!, sensitive: e.value.toList())]
+  return [for (final MapEntry(:key, :value) in byProducer.entries) (producer: key, sensitive: value)]
     ..sort((x, y) => y.sensitive.length.compareTo(x.sensitive.length));
-  return out;
 }
+
+typedef EthyleneConflict = ({FoodItem producer, List<FoodItem> sensitive});
 
 /// "How to Store Them" — I'm back home with the bags: where does each
 /// thing go? Opens from the Shopping List or from the after-shopping notification.
-class StorageTipsScreen extends StatefulWidget {
+class StorageTipsScreen extends StatelessWidget {
   const StorageTipsScreen({super.key});
 
-  @override
-  State<StorageTipsScreen> createState() => _StorageTipsScreenState();
-}
-
-class _StorageTipsScreenState extends State<StorageTipsScreen> {
-  String _query = '';
-
-  static const _groups = ['frigorifero', 'temperatura_ambiente', 'luogo_fresco_buio'];
+  static const _locations = ['frigorifero', 'temperatura_ambiente', 'luogo_fresco_buio'];
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final db = context.read<FoodDatabase>();
-    final lang = context.watch<SettingsController>().language;
-    final listIds = context.watch<LibraryController>().shoppingListIds.where(db.byId.containsKey).toList();
-    final listItems = [for (final id in listIds) db.byId[id]!];
+    final byId = context.read<FoodDatabase>().byId;
+    final ids = context.select<LibraryController, List<String>>((l) => l.shoppingListIds);
+    final items = [for (final id in ids) ?byId[id]];
+    final conflicts = ethyleneConflicts(items);
     final theme = Theme.of(context);
-    final q = normalizeForSearch(_query);
-    final others = q.isEmpty
-        ? const <FoodItem>[]
-        : (db.items.where((i) => !listIds.contains(i.id) && i.matches(q)).toList()
-            ..sort((a, b) => a.name.of(lang).compareTo(b.name.of(lang))));
-    final conflicts = ethyleneConflicts(listItems);
 
     return Scaffold(
       appBar: AppBar(title: Text(s.storageTipsTitle), centerTitle: true),
@@ -72,7 +54,7 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
         padding: EdgeInsets.fromLTRB(16, 0, 16, safeBottomPadding(context)),
         children: [
           Text(s.storageGuideIntro, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-          if (listItems.isEmpty)
+          if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(s.storageTipsEmptyList, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
@@ -80,13 +62,12 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
           // --- 1. Ethylene incompatibilities in the shopping -----------------
           if (conflicts.isNotEmpty) ...[const SizedBox(height: 14), _EthyleneAlert(conflicts: conflicts)],
           // --- 2. Sorting by location -----------------------------------------
-          for (final loc in _groups)
-            if (listItems.any((i) => i.primaryLocation == loc)) ...[
-              _GroupHeader(location: loc, count: listItems.where((i) => i.primaryLocation == loc).length),
-              for (final item in listItems.where((i) => i.primaryLocation == loc))
-                _TipCard(item: item, initiallyExpanded: true),
+          for (final location in _locations)
+            if (items.where((i) => i.primaryLocation == location).toList() case final group when group.isNotEmpty) ...[
+              _GroupHeader(location: location, count: group.length),
+              for (final item in group) _TipCard(item: item, initiallyExpanded: true),
             ],
-          // --- 3. The whole database ---------------------------------------------
+          // --- 3. The whole database ------------------------------------------
           const SizedBox(height: 20),
           Text(s.storageSearchAll, style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
@@ -95,33 +76,69 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: InputDecoration(
-              hintText: s.storageTipsSearch,
-              prefixIcon: const SlotIcon('home.search'),
-              filled: true,
-              isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (final item in others.take(20))
-            _TipCard(item: item, initiallyExpanded: others.length == 1, showGroup: true),
+          const _StorageSearch(),
         ],
       ),
     );
   }
 }
 
-class _EthyleneAlert extends StatelessWidget {
-  const _EthyleneAlert({required this.conflicts});
-  final List<({FoodItem producer, List<FoodItem> sensitive})> conflicts;
+/// Search among the products that are not on the list. It keeps its own
+/// text, so typing does not touch the rest of the page.
+class _StorageSearch extends StatefulWidget {
+  const _StorageSearch();
+
+  @override
+  State<_StorageSearch> createState() => _StorageSearchState();
+}
+
+class _StorageSearchState extends State<_StorageSearch> {
+  static const _maxResults = 20;
+
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
+    final onList = context.select<LibraryController, List<String>>((l) => l.shoppingListIds);
+    final query = normalizeForSearch(_query);
+    final results = [
+      if (query.isNotEmpty)
+        for (final i in context.read<FoodDatabase>().items)
+          if (!onList.contains(i.id) && i.matches(query)) i,
+    ]..sort((a, b) => a.name.of(lang).compareTo(b.name.of(lang)));
+    final single = results.length == 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          onChanged: (v) => setState(() => _query = v),
+          decoration: InputDecoration(
+            hintText: s.storageTipsSearch,
+            prefixIcon: const SlotIcon('home.search'),
+            filled: true,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final item in results.take(_maxResults))
+          // the only result opens by itself
+          _TipCard(key: ValueKey((item.id, single)), item: item, initiallyExpanded: single, showGroup: true),
+      ],
+    );
+  }
+}
+
+class _EthyleneAlert extends StatelessWidget {
+  const _EthyleneAlert({required this.conflicts});
+  final List<EthyleneConflict> conflicts;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final lang = context.lang;
     final theme = Theme.of(context);
     const amber = Color(0xFFFFB300);
     return Container(
@@ -206,7 +223,7 @@ class _GroupHeader extends StatelessWidget {
 }
 
 class _TipCard extends StatelessWidget {
-  const _TipCard({required this.item, this.initiallyExpanded = false, this.showGroup = false});
+  const _TipCard({super.key, required this.item, this.initiallyExpanded = false, this.showGroup = false});
   final FoodItem item;
   final bool initiallyExpanded;
   final bool showGroup;
@@ -214,15 +231,10 @@ class _TipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final theme = Theme.of(context);
-    final r = item.raw;
-    const base = 'ripening_and_storage';
     final loc = item.primaryLocation;
-    final chill = r.at('$base.postharvest_physiology.chilling_injury.susceptible') == true;
-    final chillTemp = r.number('$base.postharvest_physiology.chilling_injury.critical_temperature_c');
-
-    String fmt(num v) => v % 1 == 0 ? '${v.round()}' : '$v';
+    final chilling = item.raw.at('$_chilling.susceptible') == true;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -232,10 +244,7 @@ class _TipCard extends StatelessWidget {
           shape: const Border(),
           collapsedShape: const Border(),
           tilePadding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(width: 48, height: 48, child: FoodImage(item: item)),
-          ),
+          leading: FoodThumb(item: item, size: 48, radius: 10),
           title: Text(item.name.of(lang), style: theme.textTheme.titleMedium),
           subtitle: Text(
             showGroup ? '${s.storageGroup(loc)} · ${item.cardShortStorage.of(lang)}' : item.cardShortStorage.of(lang),
@@ -250,30 +259,7 @@ class _TipCard extends StatelessWidget {
             RipeningStorageBlock(
               item: item,
               storageFirst: true,
-              callout: loc == 'temperatura_ambiente' && chill
-                  ? Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E88E5).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SlotIcon('storage.chilling_injury', size: 18, color: Color(0xFF1E88E5)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextWithHelp(
-                              '${s.chillingAlert(chillTemp == null ? null : fmt(chillTemp))} '
-                              '${r.text('$base.postharvest_physiology.chilling_injury.symptoms').of(lang)}',
-                              helpIds: const ['chilling_injury'],
-                              style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : null,
+              callout: loc == 'temperatura_ambiente' && chilling ? _ChillingAlert(item: item) : null,
             ),
             Align(
               alignment: Alignment.centerRight,
@@ -288,4 +274,40 @@ class _TipCard extends StatelessWidget {
       ),
     );
   }
+}
+
+const _chilling = 'ripening_and_storage.postharvest_physiology.chilling_injury';
+
+/// Why the product must stay out of the fridge: critical temperature and
+/// symptoms of chilling injury.
+class _ChillingAlert extends StatelessWidget {
+  const _ChillingAlert({required this.item});
+  final FoodItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    const blue = Color(0xFF1E88E5);
+    final temperature = item.raw.number('$_chilling.critical_temperature_c');
+    final symptoms = item.raw.text('$_chilling.symptoms').of(context.lang);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: blue.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SlotIcon('storage.chilling_injury', size: 18, color: blue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextWithHelp(
+              '${context.s.chillingAlert(temperature == null ? null : _number(temperature))} $symptoms',
+              helpIds: const ['chilling_injury'],
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _number(num v) => v % 1 == 0 ? '${v.round()}' : '$v';
 }

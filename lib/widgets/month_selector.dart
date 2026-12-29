@@ -35,12 +35,8 @@ class _MonthSelectorState extends State<MonthSelector> {
 
   int _pageFor(int month, {int? near}) {
     final base = near ?? (_loops ~/ 2) * 12;
-    final start = base - base % 12;
-    var best = start + month;
-    for (final p in [start + month - 12, start + month + 12]) {
-      if ((p - base).abs() < (best - base).abs()) best = p;
-    }
-    return best;
+    // nearest page to [near] that shows the month: at most 6 steps away
+    return base + (month - base + 6) % 12 - 6;
   }
 
   void _ensureController(int visible, int month) {
@@ -71,7 +67,8 @@ class _MonthSelectorState extends State<MonthSelector> {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final home = context.watch<HomeController>();
+    final home = context.read<HomeController>();
+    final month = context.select<HomeController, int>((h) => h.month);
     final cs = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
@@ -79,9 +76,9 @@ class _MonthSelectorState extends State<MonthSelector> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(builder: (context, box) {
         final visible = box.maxWidth >= 560 ? 7 : 5;
-        _ensureController(visible, home.month);
+        _ensureController(visible, month);
         // The month can change from outside (title, calendar, notification).
-        WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(home.month));
+        WidgetsBinding.instance.addPostFrameCallback((_) => _goTo(month));
         final itemWidth = box.maxWidth / visible;
 
         return Container(
@@ -111,7 +108,7 @@ class _MonthSelectorState extends State<MonthSelector> {
                   },
                   itemBuilder: (context, page) {
                     final m = page % 12;
-                    final selected = m == home.month;
+                    final selected = m == month;
                     final isNow = m == home.currentMonth;
                     return Semantics(
                       button: true,

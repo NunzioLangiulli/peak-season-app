@@ -13,7 +13,6 @@ class AppTheme {
   static const seed = Color(0xFF2E7D32);
   static const radiusCard = 20.0;
 
-  /// Frosted veil of the dark theme (low-opacity white on black).
   /// Dark theme only: "highlight" pills (EU nutrition claims, PDO/PGI),
   /// green-grey with a green border instead of near-black.
   /// Kept dim (2026-11-25): with the dark frosted cards a lighter pill
@@ -25,11 +24,26 @@ class AppTheme {
   static BorderSide? highlightPillSide(ColorScheme cs) =>
       cs.brightness == Brightness.dark ? BorderSide(color: cs.primary.withValues(alpha: 0.30)) : null;
 
+  /// Frosted veil of the dark theme (low-opacity white on black).
   static Color satin(double opacity) => Colors.white.withValues(alpha: opacity);
 
   /// [frost]: frosted-glass intensity (Settings → Appearance), 0-1.
-  static ThemeData light({double frost = 0.6}) => _build(Brightness.light, frost);
-  static ThemeData dark({double frost = 0.6}) => _build(Brightness.dark, frost);
+  static ThemeData light({double frost = 0.6}) => _build(_lightScheme, frost);
+  static ThemeData dark({double frost = 0.6}) => _build(_darkScheme, frost);
+
+  static final _lightScheme = ColorScheme.fromSeed(seedColor: seed, surface: const Color(0xFFF7F8F3));
+  static final _darkScheme = ColorScheme.fromSeed(
+    seedColor: seed,
+    brightness: Brightness.dark,
+    surface: Colors.black,
+  ).copyWith(
+    surfaceContainerLowest: const Color(0xFF000000),
+    surfaceContainerLow: const Color(0xFF0B0D0B),
+    surfaceContainer: const Color(0xFF121412),
+    surfaceContainerHigh: const Color(0xFF181B18),
+    surfaceContainerHighest: const Color(0xFF202420),
+    outlineVariant: satin(0.12),
+  );
 
   /// Card colour: frost 0 = fully opaque surface, frost 1 = very
   /// transparent glass (white veil over the background glows).
@@ -53,24 +67,9 @@ class AppTheme {
     return Color.from(alpha: a, red: ch(x.r, y.r), green: ch(x.g, y.g), blue: ch(x.b, y.b));
   }
 
-  static ThemeData _build(Brightness b, double frost) {
-    final dark = b == Brightness.dark;
-    var scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: b,
-      surface: dark ? Colors.black : const Color(0xFFF7F8F3),
-    );
-    if (dark) {
-      scheme = scheme.copyWith(
-        surfaceContainerLowest: const Color(0xFF000000),
-        surfaceContainerLow: const Color(0xFF0B0D0B),
-        surfaceContainer: const Color(0xFF121412),
-        surfaceContainerHigh: const Color(0xFF181B18),
-        surfaceContainerHighest: const Color(0xFF202420),
-        outlineVariant: satin(0.12),
-      );
-    }
-    final base = ThemeData(colorScheme: scheme, useMaterial3: true, brightness: b);
+  static ThemeData _build(ColorScheme scheme, double frost) {
+    final dark = scheme.brightness == Brightness.dark;
+    final base = ThemeData(colorScheme: scheme, brightness: scheme.brightness);
     return base.copyWith(
       // Pages are transparent: the background is painted by AppBackdrop.
       scaffoldBackgroundColor: Colors.transparent,

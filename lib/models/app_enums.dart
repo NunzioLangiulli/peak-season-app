@@ -52,10 +52,10 @@ enum ItalyMacroArea {
 
   const ItalyMacroArea(this.code, this.dbKey);
 
-  /// Valore salvato nelle preferenze.
+  /// Value saved in the preferences.
   final String code;
 
-  /// Chiave in `seasonality.italy_macro_areas` (null = EUFIC generica).
+  /// Key in `seasonality.italy_macro_areas` (null = generic EUFIC series).
   final String? dbKey;
 
   static ItalyMacroArea fromCode(String? code) => values.firstWhere(
@@ -80,8 +80,8 @@ enum HomeViewMode {
 /// Mutually exclusive quick filters of the command bar.
 enum QuickFilter { all, favorites }
 
-/// Barra rapida Tutti / Frutta / Verdura / Altro (Altro = erbe e spezie,
-/// funghi, cereali).
+/// Quick bar: All / Fruit / Vegetables / Other (herbs and spices, mushrooms,
+/// cereals).
 enum QuickCategory { all, fruit, vegetables, other }
 
 /// Background tints (glows behind the frosted surfaces).

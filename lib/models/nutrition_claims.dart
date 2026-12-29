@@ -18,7 +18,7 @@ class ClaimRule {
   final String nutrient;
   final LocalizedText nutrientLabel;
 
-  /// `favorable` o `warning`.
+  /// `favorable` or `warning`.
   final String tone;
   bool get isWarning => tone == 'warning';
 }

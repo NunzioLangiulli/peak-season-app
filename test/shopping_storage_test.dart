@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peak_season/data/food_repository.dart';
 import 'package:peak_season/providers/library_controller.dart';
-import 'package:peak_season/screens/shopping_list_screen.dart';
+import 'package:peak_season/screens/shopping/yield_calculator.dart';
 import 'package:peak_season/screens/storage_tips_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

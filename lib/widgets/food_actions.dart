@@ -12,7 +12,7 @@ import '../theme/app_backdrop.dart';
 import '../theme/icon_service.dart';
 import 'app_snack_bar.dart';
 
-/// Pulsante circolare semitrasparente sovrapposto all'immagine (📋 / ❤️).
+/// Semi-transparent round button over the photo (📋 / ❤️).
 class OverlayActionButton extends StatelessWidget {
   const OverlayActionButton({
     super.key,
@@ -84,6 +84,13 @@ class FoodActionStyle {
   static const shoppingColor = Color(0xFF2E7D32);
 }
 
+extension LibraryStateX on BuildContext {
+  /// Is the product on the shopping list, is it a favourite: rebuilds the
+  /// widget only when one of the two changes for this product.
+  (bool, bool) libraryStateOf(String id) =>
+      select<LibraryController, (bool, bool)>((l) => (l.isInShoppingList(id), l.isFavorite(id)));
+}
+
 /// 📋 + ❤️ pair for grid and list cards.
 class ShoppingFavoriteButtons extends StatelessWidget {
   const ShoppingFavoriteButtons({super.key, required this.item, this.size = 34});
@@ -94,9 +101,8 @@ class ShoppingFavoriteButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lib = context.watch<LibraryController>();
-    final inList = lib.isInShoppingList(item.id);
-    final fav = lib.isFavorite(item.id);
+    final lib = context.read<LibraryController>();
+    final (inList, fav) = context.libraryStateOf(item.id);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -124,7 +130,7 @@ class ShoppingFavoriteButtons extends StatelessWidget {
   }
 }
 
-/// Apertura scheda alimento e menu rapido (pressione prolungata).
+/// Opens the product page and the quick menu (long press).
 class FoodNavigation {
   static void openDetail(BuildContext context, FoodItem item) {
     Navigator.of(context).push(

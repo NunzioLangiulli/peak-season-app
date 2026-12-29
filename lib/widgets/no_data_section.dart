@@ -5,6 +5,7 @@ import '../models/app_enums.dart';
 import '../models/season_state.dart';
 import '../providers/home_controller.dart';
 import 'calendar_view.dart';
+import 'expandable.dart';
 import 'food_cards.dart';
 import 'seasonality_three_dots.dart';
 
@@ -97,36 +98,28 @@ class _NoDataSectionState extends State<NoDataSection> {
                       Expanded(
                         child: Text(s.noDataSection(entries.length), style: theme.textTheme.titleSmall),
                       ),
-                      AnimatedRotation(
-                        turns: _open ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: const Icon(Icons.expand_more_rounded),
-                      ),
+                      ExpandArrow(open: _open),
                     ],
                   ),
                 ),
               ),
             ),
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: !_open
-                ? const SizedBox(width: double.infinity)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-                        child: Text(
-                          s.noDataSectionHint,
-                          style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ),
-                      content,
-                    ],
+          Expandable(
+            open: _open,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                  child: Text(
+                    s.noDataSectionHint,
+                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
+                ),
+                content,
+              ],
+            ),
           ),
         ],
       ),

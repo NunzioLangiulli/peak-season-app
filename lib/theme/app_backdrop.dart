@@ -41,8 +41,10 @@ class AppBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final st = context.watch<SettingsController>();
-    final colors = BackdropColors.of(st.palette, dark, customTop: st.customTop, customBottom: st.customBottom);
+    final (palette, top, bottom) = context.select<SettingsController, (BackdropPalette, int, int)>(
+      (st) => (st.palette, st.customTop, st.customBottom),
+    );
+    final colors = BackdropColors.of(palette, dark, customTop: top, customBottom: bottom);
     final base = dark ? Colors.black : const Color(0xFFF3F5EE);
     if (colors == null) return ColoredBox(color: base, child: child);
     final a1 = dark ? 0.85 : 1.0;

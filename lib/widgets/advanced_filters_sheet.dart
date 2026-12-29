@@ -6,8 +6,8 @@ import '../l10n/strings.dart';
 import '../models/app_enums.dart';
 import '../models/season_state.dart';
 import '../providers/home_controller.dart';
+import '../providers/home_lists.dart';
 import '../providers/library_controller.dart';
-import '../providers/settings_controller.dart';
 import '../theme/icon_service.dart';
 import 'seasonality_three_dots.dart';
 
@@ -30,21 +30,13 @@ class AdvancedFiltersSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final home = context.watch<HomeController>();
-    final lib = context.watch<LibraryController>();
-    final settings = context.watch<SettingsController>();
+    final hiddenCount = context.select<LibraryController, int>((l) => l.dislikedIds.length);
+    final lang = context.lang;
     final db = context.read<FoodDatabase>();
-    final lang = settings.language;
     final theme = Theme.of(context);
-    final count = home
-        .visibleEntries(
-          db: db,
-          library: lib,
-          resolver: settings.resolver,
-          language: settings.language,
-        )
-        .length;
+    final count = context.watchHomeLists().main.length;
 
-    Widget section(String title, {String? trailing}) => Padding(
+    Widget section(String title) => Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Text(title, style: theme.textTheme.titleSmall),
         );
@@ -158,7 +150,7 @@ class AdvancedFiltersSheet extends StatelessWidget {
                 _CompactSwitch(
                   icon: const SlotIcon('filters.show_hidden'),
                   title: s.showHidden,
-                  subtitle: s.showHiddenSub(lib.dislikedIds.length),
+                  subtitle: s.showHiddenSub(hiddenCount),
                   value: home.showHidden,
                   onChanged: home.setShowHidden,
                 ),

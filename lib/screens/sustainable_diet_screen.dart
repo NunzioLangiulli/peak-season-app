@@ -3,17 +3,16 @@ import 'package:provider/provider.dart';
 
 import '../data/food_repository.dart';
 import '../l10n/strings.dart';
-import '../providers/settings_controller.dart';
 import '../theme/screen_edges.dart';
 
-/// Pagina informativa "More Sustainable Diet" (testo EUFIC dal database).
+/// "More Sustainable Diet" page (EUFIC text from the database).
 class SustainableDietScreen extends StatelessWidget {
   const SustainableDietScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final diet = context.read<FoodDatabase>().sustainableDiet;
     final theme = Theme.of(context);
     final points = diet.keyPoints[lang] ?? const [];

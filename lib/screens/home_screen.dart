@@ -6,9 +6,8 @@ import '../l10n/strings.dart';
 import '../models/app_enums.dart';
 import '../models/season_state.dart';
 import '../providers/home_controller.dart';
-import '../providers/library_controller.dart';
+import '../providers/home_lists.dart';
 import '../providers/notification_controller.dart';
-import '../providers/settings_controller.dart';
 import '../widgets/calendar_view.dart';
 import '../widgets/filter_bar.dart';
 import '../widgets/food_cards.dart';
@@ -20,92 +19,87 @@ import '../widgets/seasonality_three_dots.dart';
 import '../theme/icon_service.dart';
 import '../widgets/app_snack_bar.dart';
 
-/// TAB 1 — "Peak Season".
+/// TAB 1 — "Peak Season". Each part listens only to what it shows: a tap on
+/// a heart rebuilds that heart, not the page.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          _Header(),
+          MonthSelector(),
+          _SeasonPulse(),
+          FilterBar(),
+          _ActiveFilterChips(),
+          SizedBox(height: 8),
+          Expanded(child: _ProductList()),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The products of the month, in the chosen view.
+class _ProductList extends StatelessWidget {
+  const _ProductList();
+
+  @override
   Widget build(BuildContext context) {
-    final db = context.read<FoodDatabase>();
-    final home = context.watch<HomeController>();
-    final lib = context.watch<LibraryController>();
-    final settings = context.watch<SettingsController>();
-    final lists = home.computeLists(db: db, library: lib, resolver: settings.resolver, language: settings.language);
-    final entries = lists.main;
+    final (:main, :noData) = context.watchHomeLists();
+    final (viewMode, query) = context.select<HomeController, (HomeViewMode, String)>((h) => (h.viewMode, h.query));
     final bottom = PillNavBar.overlap(context);
     // With an active search the "No Data" section opens by itself, so
     // the searched product is always visible.
-    final noData = NoDataSection(
-      key: ValueKey('nodata-${home.viewMode.name}'),
-      entries: lists.noData,
-      viewMode: home.viewMode,
-      initiallyExpanded: home.query.isNotEmpty || entries.isEmpty,
+    final noDataSection = NoDataSection(
+      key: ValueKey('nodata-${viewMode.name}'),
+      entries: noData,
+      viewMode: viewMode,
+      initiallyExpanded: query.isNotEmpty || main.isEmpty,
+    );
+    // A new search starts from the top, so the best match is visible.
+    final listKey = PageStorageKey('${viewMode.name}-$query');
+
+    Widget scrollView(Widget products) => CustomScrollView(
+      key: listKey,
+      slivers: [
+        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), sliver: products),
+        SliverToBoxAdapter(child: noDataSection),
+        SliverToBoxAdapter(child: SizedBox(height: bottom)),
+      ],
     );
 
-    final Widget body;
-    if (entries.isEmpty && lists.noData.isEmpty) {
-      body = _EmptyState(bottomPadding: bottom);
-    } else {
-      body = switch (home.viewMode) {
-        HomeViewMode.grid => CustomScrollView(
-          // A new search starts from the top, so the best match is visible.
-          key: PageStorageKey('grid-${home.query}'),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              sliver: SliverGrid.builder(
-                gridDelegate: homeGridDelegate,
-                itemCount: entries.length,
-                itemBuilder: (_, i) => FoodGridCard(key: ValueKey(entries[i].item.id), entry: entries[i]),
-              ),
-            ),
-            SliverToBoxAdapter(child: noData),
-            SliverToBoxAdapter(child: SizedBox(height: bottom)),
-          ],
-        ),
-        HomeViewMode.list => CustomScrollView(
-          key: PageStorageKey('list-${home.query}'),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              sliver: SliverList.separated(
-                itemCount: entries.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, i) => FoodListCard(key: ValueKey(entries[i].item.id), entry: entries[i]),
-              ),
-            ),
-            SliverToBoxAdapter(child: noData),
-            SliverToBoxAdapter(child: SizedBox(height: bottom)),
-          ],
-        ),
-        HomeViewMode.calendar => CalendarView(
-          listKey: PageStorageKey('calendar-${home.query}'),
-          entries: entries,
-          bottomPadding: bottom,
-          footer: noData,
-        ),
-      };
-    }
-
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            const _Header(),
-            const MonthSelector(),
-            _SeasonPulse(entries: entries, month: home.month),
-            const FilterBar(),
-            const _ActiveFilterChips(),
-            const SizedBox(height: 8),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: KeyedSubtree(key: ValueKey(home.viewMode), child: body),
-              ),
-            ),
-          ],
-        ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: KeyedSubtree(
+        key: ValueKey(viewMode),
+        child: main.isEmpty && noData.isEmpty
+            ? _EmptyState(bottomPadding: bottom)
+            : switch (viewMode) {
+                HomeViewMode.grid => scrollView(
+                  SliverGrid.builder(
+                    gridDelegate: homeGridDelegate,
+                    itemCount: main.length,
+                    itemBuilder: (_, i) => FoodGridCard(key: ValueKey(main[i].item.id), entry: main[i]),
+                  ),
+                ),
+                HomeViewMode.list => scrollView(
+                  SliverList.separated(
+                    itemCount: main.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => FoodListCard(key: ValueKey(main[i].item.id), entry: main[i]),
+                  ),
+                ),
+                HomeViewMode.calendar => CalendarView(
+                  listKey: listKey,
+                  entries: main,
+                  bottomPadding: bottom,
+                  footer: noDataSection,
+                ),
+              },
       ),
     );
   }
@@ -128,15 +122,10 @@ class _Header extends StatelessWidget {
             GestureDetector(
               // Tapping the title goes back to the current month.
               onTap: () => home.setMonth(home.currentMonth),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    s.appTitle,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
-                  ),
-                ],
+              child: Text(
+                s.appTitle,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
               ),
             ),
           ],
@@ -213,15 +202,14 @@ class ShoppingModeToggle extends StatelessWidget {
 /// "12 at peak season · 40 in season" — month summary (the
 /// month is already in the slider), opens the legend.
 class _SeasonPulse extends StatelessWidget {
-  const _SeasonPulse({required this.entries, required this.month});
-
-  final List<FoodEntry> entries;
-  final int month;
+  const _SeasonPulse();
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final cs = Theme.of(context).colorScheme;
+    final entries = context.watchHomeLists().main;
+    final month = context.select<HomeController, int>((h) => h.month);
     var peak = 0, inSeason = 0;
     for (final e in entries) {
       final st = e.calendar.at(month);
@@ -259,72 +247,50 @@ class _ActiveFilterChips extends StatelessWidget {
     final s = context.s;
     final home = context.watch<HomeController>();
     final db = context.read<FoodDatabase>();
-    final lang = context.watch<SettingsController>().language;
-    final chips = <Widget>[];
-    // Fruit and Vegetables already show as lit in the bar: no tag. For the
-    // sub-categories of "Other", the filtered one is shown.
-    for (final c in home.otherCategoryTags) {
-      chips.add(InputChip(label: Text(s.category(c)), onDeleted: () => home.toggleCategory(c)));
-    }
-    for (final st in home.states) {
-      chips.add(InputChip(label: Text(s.state(st)), onDeleted: () => home.toggleState(st)));
-    }
-    for (final r in home.ripening) {
-      chips.add(
-        InputChip(
-          label: Text(db.vocab('ripening_and_storage.ripening_type', r).of(lang)),
-          onDeleted: () => home.toggleRipening(r),
-        ),
-      );
-    }
-    for (final l in home.storage) {
-      chips.add(
-        InputChip(
+    final lang = context.lang;
+    Widget chip(String label, VoidCallback onDeleted, {Widget? avatar}) =>
+        InputChip(avatar: avatar, label: Text(label), onDeleted: onDeleted);
+    String level(String code) => db.vocab('sustainability_level', code).of(lang);
+
+    final chips = [
+      // Fruit and Vegetables already show as lit in the bar: no tag. For the
+      // sub-categories of "Other", the filtered one is shown.
+      for (final c in home.otherCategoryTags) chip(s.category(c), () => home.toggleCategory(c)),
+      for (final st in home.states) chip(s.state(st), () => home.toggleState(st)),
+      for (final r in home.ripening)
+        chip(db.vocab('ripening_and_storage.ripening_type', r).of(lang), () => home.toggleRipening(r)),
+      for (final l in home.storage)
+        chip(
+          db.vocab('ripening_and_storage.primary_location', l).of(lang),
+          () => home.toggleStorage(l),
           avatar: SlotIcon(storageSlot(l), size: 16),
-          label: Text(db.vocab('ripening_and_storage.primary_location', l).of(lang)),
-          onDeleted: () => home.toggleStorage(l),
         ),
-      );
-    }
-    for (final l in home.carbon) {
-      chips.add(
-        InputChip(
+      for (final l in home.carbon)
+        chip(
+          s.carbonTag(level(l)),
+          () => home.toggleCarbon(l),
           avatar: const SlotIcon('detail.carbon_footprint', size: 16),
-          label: Text(s.carbonTag(db.vocab('sustainability_level', l).of(lang))),
-          onDeleted: () => home.toggleCarbon(l),
         ),
-      );
-    }
-    for (final l in home.water) {
-      chips.add(
-        InputChip(
+      for (final l in home.water)
+        chip(
+          s.waterTag(level(l)),
+          () => home.toggleWater(l),
           avatar: const SlotIcon('detail.water_footprint', size: 16),
-          label: Text(s.waterTag(db.vocab('sustainability_level', l).of(lang))),
-          onDeleted: () => home.toggleWater(l),
         ),
-      );
-    }
-    if (home.dopOnly) {
-      chips.add(InputChip(label: Text(s.dopOnlyChip), onDeleted: () => home.setDopOnly(false)));
-    }
-    if (home.includeNoData) {
-      chips.add(
-        InputChip(
+      if (home.dopOnly) chip(s.dopOnlyChip, () => home.setDopOnly(false)),
+      if (home.includeNoData)
+        chip(
+          s.noDataChip,
+          () => home.setIncludeNoData(false),
           avatar: const SeasonDot(state: SeasonState.unknown, size: 14),
-          label: Text(s.noDataChip),
-          onDeleted: () => home.setIncludeNoData(false),
         ),
-      );
-    }
-    if (home.showHidden) {
-      chips.add(
-        InputChip(
+      if (home.showHidden)
+        chip(
+          s.hiddenVisible,
+          () => home.setShowHidden(false),
           avatar: const SlotIcon('home.hidden_visible', size: 16),
-          label: Text(s.hiddenVisible),
-          onDeleted: () => home.setShowHidden(false),
         ),
-      );
-    }
+    ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: 44,

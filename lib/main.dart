@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/food_repository.dart';
 import 'l10n/copy_service.dart';
 import 'theme/icon_service.dart';
-import 'notifications/notification_service.dart';
 import 'providers/app_navigation.dart';
 import 'providers/detail_layout_controller.dart';
 import 'providers/home_controller.dart';
@@ -22,41 +21,30 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The grid thumbnails take about 150 MB decoded: over the default limit
+  // (100 MB) they were decoded again on every scroll. The system can still
+  // ask Flutter to empty the cache when memory is short.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 160 << 20;
   // Preferences and database are loaded before the first frame (the
   // native splash stays visible meanwhile): this way every screen, including
   // those opened with Navigator.push, finds the data already loaded.
-  final results = await Future.wait([
+  final (prefs, database, _, _) = await (
     SharedPreferences.getInstance(),
     FoodRepository.load(),
-    NotificationService.instance.init(),
     CopyService.load(),
     IconService.load(),
-  ]);
-  final launch = await NotificationService.instance.launchResponse();
-  runApp(PeakSeasonApp(
-    prefs: results[0] as SharedPreferences,
-    database: results[1] as FoodDatabase,
-    launchPayload: launch?.payload,
-  ));
+  ).wait;
+  runApp(PeakSeasonApp(prefs: prefs, database: database));
 }
 
 class PeakSeasonApp extends StatelessWidget {
-  const PeakSeasonApp({
-    super.key,
-    required this.prefs,
-    required this.database,
-    this.now,
-    this.launchPayload,
-  });
+  const PeakSeasonApp({super.key, required this.prefs, required this.database, this.now});
 
   final SharedPreferences prefs;
   final FoodDatabase database;
 
   /// Injectable "today" date for tests and previews.
   final DateTime? now;
-
-  /// Payload of the notification that opened the app, if any.
-  final String? launchPayload;
 
   @override
   Widget build(BuildContext context) {
@@ -72,31 +60,28 @@ class PeakSeasonApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DetailLayoutController(prefs)),
         ChangeNotifierProvider(
           lazy: false,
-          create: (ctx) {
-            final c = NotificationController(
-              prefs: prefs,
-              db: database,
-              settings: ctx.read<SettingsController>(),
-              library: ctx.read<LibraryController>(),
-              navigation: ctx.read<AppNavigation>(),
-              clock: now == null ? null : () => now!,
-            );
-            if (launchPayload != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) => c.openPayload(launchPayload));
-            }
-            return c;
-          },
+          create: (context) => NotificationController(
+            prefs: prefs,
+            db: database,
+            settings: context.read<SettingsController>(),
+            library: context.read<LibraryController>(),
+            navigation: context.read<AppNavigation>(),
+            clock: now == null ? null : () => now!,
+          ),
         ),
       ],
-      child: Consumer<SettingsController>(
-        builder: (context, settings, _) => MaterialApp(
+      // Only what the MaterialApp itself uses: any other setting must not
+      // rebuild the whole app.
+      child: Selector<SettingsController, ({double frost, ThemeMode themeMode, Locale locale, Widget home})>(
+        selector: (_, s) => (frost: s.frost, themeMode: s.themeMode, locale: s.locale, home: _home(s)),
+        builder: (context, app, _) => MaterialApp(
           title: 'Peak Season',
           debugShowCheckedModeBanner: false,
           navigatorKey: context.read<AppNavigation>().navigatorKey,
-          theme: AppTheme.light(frost: settings.frost),
-          darkTheme: AppTheme.dark(frost: settings.frost),
-          themeMode: settings.themeMode,
-          locale: settings.locale,
+          theme: AppTheme.light(frost: app.frost),
+          darkTheme: AppTheme.dark(frost: app.frost),
+          themeMode: app.themeMode,
+          locale: app.locale,
           supportedLocales: const [Locale('it'), Locale('en')],
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
@@ -113,14 +98,15 @@ class PeakSeasonApp extends StatelessWidget {
               ),
             ),
           ),
-          // First launch: welcome tour, climate zone, then the tabs.
-          home: !settings.onboardingSeen
-              ? const AppBackdrop(child: OnboardingScreen())
-              : !settings.climateSetupDone
-                  ? const AppBackdrop(child: ClimateSetupScreen())
-                  : const AppBackdrop(child: RootShell()),
+          home: AppBackdrop(child: app.home),
         ),
       ),
     );
   }
+  /// First launch: welcome tour, climate zone, then the tabs.
+  static Widget _home(SettingsController s) => !s.onboardingSeen
+      ? const OnboardingScreen()
+      : !s.climateSetupDone
+      ? const ClimateSetupScreen()
+      : const RootShell();
 }

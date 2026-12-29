@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'app_enums.dart';
 import 'glossary.dart';
 import 'season_state.dart';
@@ -64,10 +66,10 @@ class FoodSeasonality {
     this.notGrownZones = const {},
   });
 
-  /// zona EUFIC -> 12 stati (dati veri).
+  /// EUFIC zone -> 12 states (real data).
   final Map<String, List<SeasonState>> euficZones;
 
-  /// `nord` / `centro` / `sud_isole` -> 12 stati (dati veri).
+  /// `nord` / `centro` / `sud_isole` -> 12 states (real data).
   final Map<String, List<SeasonState>> italyMacroAreas;
 
   /// Italian national series (may be missing).
@@ -124,8 +126,8 @@ class FoodSeasonality {
   }
 }
 
-/// Product: only the fields used in Phase 2 (cards, filters, basic page).
-/// The full scientific fields will be added in Phase 3.
+/// Product: typed fields for cards, filters and search; the detail sections
+/// read the rest from [raw].
 class FoodItem {
   FoodItem({
     required this.id,
@@ -147,7 +149,22 @@ class FoodItem {
     required this.seasonality,
     required this.ripeningType,
     required this.raw,
-  }) : _searchIndex = _buildSearchIndex(name, synonyms, notableVarieties, scientificName, family);
+  }) : _sortNames = {for (final l in AppLanguage.values) l: normalizeForSearch(name.of(l))},
+       _searchNames = [
+         _SearchName(name.it, 0),
+         _SearchName(name.en, 0),
+         for (final s in synonyms.values.expand((e) => e)) _SearchName(s, 10),
+       ],
+       _searchIndex = normalizeForSearch(
+         [
+           name.it,
+           name.en,
+           ...synonyms.values.expand((e) => e),
+           ...notableVarieties,
+           scientificName ?? '',
+           family ?? '',
+         ].join(' | '),
+       );
 
   final String id;
   final LocalizedText name;
@@ -182,7 +199,14 @@ class FoodItem {
   /// (the detail sections do not have a typed model yet).
   final Map<String, dynamic> raw;
 
+  // Prepared once, when the database is loaded: sorting and searching then
+  // only compare ready-made strings.
+  final Map<AppLanguage, String> _sortNames;
+  final List<_SearchName> _searchNames;
   final String _searchIndex;
+
+  /// Name for alphabetical order: lowercase and without accents.
+  String sortName(AppLanguage lang) => _sortNames[lang]!;
 
   static const _rating = 'nutrition_and_sustainability.environmental_footprint.sustainability_rating';
 
@@ -240,12 +264,15 @@ class FoodItem {
     );
   }
 
+  static final _spaces = RegExp(r'\s+');
+  static final _wordChar = RegExp(r'[a-z0-9]');
+
   /// Search by IT/EN name, synonyms, varieties, scientific name and family.
   /// Singular and plural are equivalent ("zucchine" finds "zucchina",
   /// "tomatoes" finds "tomato"): every search word also works as a stem.
   bool matches(String normalizedQuery) {
     if (normalizedQuery.isEmpty || _hasWordStartingWith(normalizedQuery)) return true;
-    final words = normalizedQuery.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final words = normalizedQuery.split(_spaces).where((w) => w.isNotEmpty);
     return words.isNotEmpty && words.every((w) => _hasWordStartingWith(searchStem(w)));
   }
 
@@ -257,7 +284,7 @@ class FoodItem {
     while (true) {
       final at = _searchIndex.indexOf(prefix, from);
       if (at < 0) return false;
-      if (at == 0 || !RegExp(r'[a-z0-9]').hasMatch(_searchIndex[at - 1])) return true;
+      if (at == 0 || !_wordChar.hasMatch(_searchIndex[at - 1])) return true;
       from = at + 1;
     }
   }
@@ -269,31 +296,11 @@ class FoodItem {
   /// scientific name, family) last.
   int searchRank(String normalizedQuery) {
     if (normalizedQuery.isEmpty) return 0;
-    final q = normalizedQuery;
-    final stems = {q, ...q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map(searchStem)};
-    int? best;
-    void consider(int r) => best = best == null || r < best! ? r : best;
-
-    int? rankText(String raw, int base) {
-      final t = normalizeForSearch(raw);
-      final bare = t.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim(); // "Caco (Kaki)" → "caco"
-      if (t == q || bare == q) return base;
-      if (t.startsWith(q) || bare.startsWith(q)) return base + 1;
-      final words = t.split(RegExp(r'[\s/(),-]+')).where((w) => w.isNotEmpty);
-      if (words.any((w) => w == q || stems.any((s) => s.length > 2 && w.startsWith(s)))) return base + 2;
-      if (t.contains(q)) return base + 3;
-      return null;
-    }
-
-    for (final n in [name.it, name.en]) {
-      final r = rankText(n, 0);
-      if (r != null) consider(r);
-    }
-    for (final syn in synonyms.values.expand((e) => e)) {
-      final r = rankText(syn, 10);
-      if (r != null) consider(r);
-    }
-    return best ?? 20;
+    final stems = [
+      for (final w in {normalizedQuery, ...normalizedQuery.split(_spaces).map(searchStem)})
+        if (w.length > 2) w,
+    ];
+    return _searchNames.map((n) => n.rank(normalizedQuery, stems)).nonNulls.fold(20, min);
   }
 
   /// Word stem for search: strips the plural or singular ending
@@ -308,36 +315,43 @@ class FoodItem {
     if (s.length > 3 && (s.endsWith('ch') || s.endsWith('gh'))) s = s.substring(0, s.length - 1);
     return s;
   }
+}
 
-  static String _buildSearchIndex(
-    LocalizedText name,
-    Map<AppLanguage, List<String>> synonyms,
-    List<String> varieties,
-    String? scientificName,
-    String? family,
-  ) {
-    return normalizeForSearch(
-      [
-        name.it,
-        name.en,
-        ...synonyms.values.expand((e) => e),
-        ...varieties,
-        scientificName ?? '',
-        family ?? '',
-      ].join(' | '),
-    );
+/// A name or synonym ready for [FoodItem.searchRank].
+class _SearchName {
+  _SearchName(String name, int base) : this._(normalizeForSearch(name), base);
+
+  _SearchName._(this.text, this.base)
+    : bare = withoutBrackets(text), // "caco (kaki)" → "caco"
+      words = text.split(_separators);
+
+  static final _separators = RegExp(r'[\s/(),-]+');
+
+  final String text;
+  final String bare;
+  final List<String> words;
+
+  /// Rank of an exact match; worse matches add 1 to 3.
+  final int base;
+
+  int? rank(String q, List<String> stems) {
+    if (text == q || bare == q) return base;
+    if (text.startsWith(q) || bare.startsWith(q)) return base + 1;
+    if (words.any((w) => w == q || stems.any(w.startsWith))) return base + 2;
+    if (text.contains(q)) return base + 3;
+    return null;
   }
 }
+
+final _brackets = RegExp(r'\s*\([^)]*\)');
+
+/// [name] without the parts in brackets ("Caco (Kaki)" → "Caco").
+String withoutBrackets(String name) => name.replaceAll(_brackets, '').trim();
+
+const _accented = 'àáâäãåèéêëìíîïòóôöõùúûüçñ';
+const _plain = 'aaaaaaeeeeiiiiooooouuuucn';
+final _accents = RegExp('[$_accented]');
 
 /// Lowercase and without accents, for tolerant search ("perche" = "perché").
-String normalizeForSearch(String input) {
-  const from = 'àáâäãåèéêëìíîïòóôöõùúûüçñ';
-  const to = 'aaaaaaeeeeiiiiooooouuuucn';
-  final lower = input.toLowerCase();
-  final buf = StringBuffer();
-  for (final ch in lower.split('')) {
-    final i = from.indexOf(ch);
-    buf.write(i >= 0 ? to[i] : ch);
-  }
-  return buf.toString().trim();
-}
+String normalizeForSearch(String input) =>
+    input.toLowerCase().replaceAllMapped(_accents, (m) => _plain[_accented.indexOf(m[0]!)]).trim();

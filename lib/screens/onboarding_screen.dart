@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_info.dart';
 import '../data/food_repository.dart';
 import '../l10n/strings.dart';
 import '../providers/settings_controller.dart';
 import '../theme/icon_service.dart';
+import '../widgets/icon_medallion.dart';
+import '../widgets/link_text.dart';
 import '../widgets/source_badge.dart';
 
 /// Welcome tour: swipeable pages that explain what the app does.
@@ -92,8 +93,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final s = context.s;
     final theme = Theme.of(context);
-    final pages = _pages;
-    final last = _page == pages.length - 1;
+    final last = _page == _pages.length - 1;
     // First launch: the climate zone screen follows, so "Next", not "Start".
     final setupFollows = !widget.fromSettings && !context.read<SettingsController>().climateSetupDone;
 
@@ -117,16 +117,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _controller,
-                itemCount: pages.length,
+                itemCount: _pages.length,
                 onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) => _PageBody(page: pages[i]),
+                itemBuilder: (context, i) => _PageBody(page: _pages[i]),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
               child: Row(
                 children: [
-                  for (var i = 0; i < pages.length; i++)
+                  for (var i = 0; i < _pages.length; i++)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       margin: const EdgeInsets.only(right: 6),
@@ -184,13 +184,7 @@ class _PageBody extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary.withValues(alpha: 0.14)),
-                  alignment: Alignment.center,
-                  child: SlotIcon(page.icon, size: 52, color: cs.primary),
-                ),
+                IconMedallion(page.icon),
                 const SizedBox(height: 24),
                 Text(t('title'), textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 12),
@@ -271,6 +265,6 @@ class _RepoButton extends StatelessWidget {
   Widget build(BuildContext context) => OutlinedButton.icon(
     icon: const SourceBadge(sourceKey: 'github', size: 20),
     label: Text(label),
-    onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+    onPressed: () => openLink(url),
   );
 }

@@ -22,6 +22,16 @@ class SeasonalityResolver {
   final ItalyMacroArea area;
   final bool allowApproximate;
 
+  @override
+  bool operator ==(Object other) =>
+      other is SeasonalityResolver &&
+      other.zone == zone &&
+      other.area == area &&
+      other.allowApproximate == allowApproximate;
+
+  @override
+  int get hashCode => Object.hash(zone, area, allowApproximate);
+
   SeasonCalendar resolve(FoodItem item) {
     final s = item.seasonality;
     final areaKey = zone == ClimaticZone.mediterranean ? area.dbKey : null;
@@ -43,8 +53,7 @@ class SeasonalityResolver {
     }
 
     // Exotic produce: the database declares the zones where it is not grown.
-    final zoneForNotGrown = zone.code;
-    if (s.notGrownZones.contains(zoneForNotGrown)) {
+    if (s.notGrownZones.contains(zone.code)) {
       return SeasonCalendar(
         List.filled(12, SeasonState.notApplicable),
         sourceKey: 'not_grown',

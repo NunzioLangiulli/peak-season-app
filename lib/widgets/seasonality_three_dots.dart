@@ -16,7 +16,7 @@ class SeasonalityThreeDots extends StatelessWidget {
 
   final SeasonCalendar calendar;
 
-  /// Mese selezionato, 0-11.
+  /// Selected month, 0-11.
   final int month;
 
   /// 1.0 = card; about 1.3 for the product page.

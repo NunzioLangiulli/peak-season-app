@@ -21,7 +21,7 @@ class NotificationContent {
   /// Title (null = no title: Android shows only the app name).
   final String? title;
 
-  /// Riga unica, mostrata a notifica chiusa.
+  /// Single line, shown when the notification is collapsed.
   final String body;
 
   /// Lines of the expanded notification (InboxStyle), with `<b>` for highlighting.
@@ -53,7 +53,7 @@ class NotificationContentBuilder {
   /// Name for notifications: without the part in brackets ("Fagiolino
   /// (Tegolina / Cornetto)" → "Fagiolino"), because space is short here.
   /// Only in notifications: the app keeps the full name.
-  String _name(FoodItem i) => i.name.of(language).replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+  String _name(FoodItem i) => withoutBrackets(i.name.of(language));
 
   /// Persistent "shopping mode" notification for month [month] (0-11).
   ///
@@ -211,8 +211,7 @@ class NotificationContentBuilder {
         out.add(item);
       }
     }
-    out.sort((a, b) => normalizeForSearch(_name(a)).compareTo(normalizeForSearch(_name(b))));
-    return out;
+    return out..sort((a, b) => a.sortName(language).compareTo(b.sortName(language)));
   }
 
   NotificationContent peak(int month, List<FoodItem> items) {

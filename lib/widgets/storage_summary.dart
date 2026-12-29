@@ -3,10 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../data/food_repository.dart';
 import '../l10n/strings.dart';
-import '../models/app_enums.dart';
 import '../models/food_item.dart';
 import '../models/glossary.dart';
-import '../providers/settings_controller.dart';
 import 'detail_parts.dart';
 import 'tag_pill.dart';
 import 'help_button.dart';
@@ -35,7 +33,7 @@ class StorageSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final db = context.read<FoodDatabase>();
     final theme = Theme.of(context);
     final r = item.raw;
@@ -61,7 +59,7 @@ class StorageSummary extends StatelessWidget {
             icon: 'detail.where_to_store',
             trailing: r.text('$base.home_storage.label').isEmpty
                 ? null
-                : _Callout(icon: storageSlot(item.primaryLocation), text: r.text('$base.home_storage.label').of(lang)),
+                : TagPill(icon: storageSlot(item.primaryLocation), text: r.text('$base.home_storage.label').of(lang)),
           ),
         ],
         // metadata.detail_display_rules.storage_order
@@ -99,41 +97,23 @@ class StorageSummary extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (mode == 'until_ripe')
-                _ShelfChip(
+                TagPill(
                   icon: 'storage.temperatura_ambiente',
-                  title: s.roomTemp,
-                  value: room.isEmpty ? s.untilRipe : '${s.untilRipe} + ${s.days(room)}',
+                  prefix: '${s.roomTemp} · ',
+                  text: room.isEmpty ? s.untilRipe : '${s.untilRipe} + ${s.days(room)}',
                 )
               else if (room.isNotEmpty)
-                _ShelfChip(icon: 'storage.temperatura_ambiente', title: s.roomTemp, value: s.days(room)),
-              if (fridge.isNotEmpty) _ShelfChip(icon: 'storage.frigorifero', title: s.fridge, value: s.days(fridge)),
-              if (freezer.isNotEmpty) _ShelfChip(icon: 'storage.freezer', title: s.freezer, value: s.months(freezer)),
+                TagPill(icon: 'storage.temperatura_ambiente', prefix: '${s.roomTemp} · ', text: s.days(room)),
+              if (fridge.isNotEmpty)
+                TagPill(icon: 'storage.frigorifero', prefix: '${s.fridge} · ', text: s.days(fridge)),
+              if (freezer.isNotEmpty)
+                TagPill(icon: 'storage.freezer', prefix: '${s.freezer} · ', text: s.months(freezer)),
             ],
           ),
         ],
       ],
     );
   }
-}
-
-/// Callout tag (like "How Long It Keeps at Home"), for the storage location.
-class _Callout extends StatelessWidget {
-  const _Callout({required this.icon, required this.text});
-  final String icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => TagPill(icon: icon, text: text);
-}
-
-class _ShelfChip extends StatelessWidget {
-  const _ShelfChip({required this.icon, required this.title, required this.value});
-  final String icon;
-  final String title;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => TagPill(icon: icon, prefix: '$title · ', text: value);
 }
 
 /// "Climacteric / Non-climacteric" label with the glossary "?".
@@ -145,7 +125,7 @@ class RipeningTypeLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final db = context.read<FoodDatabase>();
-    final lang = context.select<SettingsController, AppLanguage>((s) => s.language);
+    final lang = context.lang;
     if (item.ripeningType == null) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     // same height and padding as the other tags (TagPill)
@@ -184,7 +164,7 @@ class EthyleneTags extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final db = context.read<FoodDatabase>();
-    final lang = context.select<SettingsController, AppLanguage>((s) => s.language);
+    final lang = context.lang;
     final theme = Theme.of(context);
     final prod = item.raw.at(_prodField) as String?;
     final sens = item.raw.at(_sensField);
@@ -245,7 +225,7 @@ class RipeningStorageBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final r = item.raw;
     const base = 'ripening_and_storage';
     final speedUp = r.text('$base.ripening_management.speed_up').of(lang);
@@ -294,7 +274,7 @@ class PerishabilityBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final db = context.read<FoodDatabase>();
     final theme = Theme.of(context);
     final r = item.raw;

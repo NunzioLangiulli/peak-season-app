@@ -11,14 +11,12 @@ import '../theme/app_theme.dart';
 class PillNavItem {
   const PillNavItem({
     required this.icon,
-    required this.selectedIcon,
     required this.label,
     this.badgeCount = 0,
   });
 
   /// IconService slot (the same icon, selected or not).
   final String icon;
-  final String selectedIcon;
   final String label;
   final int badgeCount;
 }
@@ -55,6 +53,8 @@ class PillNavBar extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(height / 2),
           child: BackdropFilter(
+            // at 0 the bar is opaque: nothing to blur
+            enabled: frost > 0,
             filter: ImageFilter.blur(sigmaX: 6 + 22 * frost, sigmaY: 6 + 22 * frost),
             child: Container(
               height: height,
@@ -120,7 +120,7 @@ class _PillItem extends StatelessWidget {
               Badge(
                 isLabelVisible: item.badgeCount > 0,
                 label: Text('${item.badgeCount}'),
-                child: SlotIcon(selected ? item.selectedIcon : item.icon, color: fg, size: 22),
+                child: SlotIcon(item.icon, color: fg, size: 22),
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 260),

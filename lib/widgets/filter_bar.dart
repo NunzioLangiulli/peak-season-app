@@ -17,7 +17,7 @@ class FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final home = context.watch<HomeController>();
+    final searchOpen = context.select<HomeController, bool>((h) => h.searchOpen);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
       child: Column(
@@ -26,13 +26,13 @@ class FilterBar extends StatelessWidget {
             height: 44,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: home.searchOpen ? const _SearchField() : const _CommandRow(),
+              child: searchOpen ? const _SearchField() : const _CommandRow(),
             ),
           ),
           const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: const _CategoryToggle(),
+          const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: _CategoryToggle(),
           ),
         ],
       ),
@@ -46,27 +46,20 @@ class _CommandRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final home = context.watch<HomeController>();
+    final home = context.read<HomeController>();
+    final (viewMode, favorites, advCount) = context.select<HomeController, (HomeViewMode, bool, int)>(
+      (h) => (h.viewMode, h.quickFilter == QuickFilter.favorites, h.advancedFilterCount),
+    );
     final cs = Theme.of(context).colorScheme;
-    final viewIcon = switch (home.viewMode) {
-      HomeViewMode.grid => 'home.view.grid',
-      HomeViewMode.list => 'home.view.list',
-      HomeViewMode.calendar => 'home.view.calendar',
-    };
-    final advCount = home.advancedFilterCount;
 
     return Row(
       children: [
         _QuickChip(
-          selected: home.quickFilter == QuickFilter.favorites,
+          selected: favorites,
           label: SlotIcon(
-            home.quickFilter == QuickFilter.favorites
-                ? FoodActionStyle.favoriteActiveIcon
-                : FoodActionStyle.favoriteIcon,
+            favorites ? FoodActionStyle.favoriteActiveIcon : FoodActionStyle.favoriteIcon,
             size: 20,
-            color: home.quickFilter == QuickFilter.favorites
-                ? FoodActionStyle.favoriteColor
-                : null,
+            color: favorites ? FoodActionStyle.favoriteColor : null,
           ),
           tooltip: s.favoritesFilter,
           onTap: () => home.setQuickFilter(QuickFilter.favorites),
@@ -84,7 +77,7 @@ class _CommandRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: '${s.changeView}: ${s.viewModeLabel(home.viewMode.next)}',
+          tooltip: '${s.changeView}: ${s.viewModeLabel(viewMode.next)}',
           onPressed: home.cycleViewMode,
           icon: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
@@ -92,7 +85,7 @@ class _CommandRow extends StatelessWidget {
               turns: Tween(begin: 0.75, end: 1.0).animate(a),
               child: FadeTransition(opacity: a, child: c),
             ),
-            child: SlotIcon(viewIcon, key: ValueKey(home.viewMode)),
+            child: SlotIcon('home.view.${viewMode.name}', key: ValueKey(viewMode)),
           ),
         ),
         IconButton(
@@ -212,7 +205,8 @@ class _CategoryToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final home = context.watch<HomeController>();
+    final home = context.read<HomeController>();
+    context.select<HomeController, Set<FoodCategory>>((h) => h.categories);
     final selected = home.quickCategories;
     return SizedBox(
       width: double.infinity,

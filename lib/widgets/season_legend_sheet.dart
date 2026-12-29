@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../data/food_repository.dart';
 import '../l10n/strings.dart';
 import '../models/season_state.dart';
-import '../providers/settings_controller.dart';
 import 'help_button.dart';
 import 'seasonality_three_dots.dart';
 
@@ -40,7 +39,7 @@ class SeasonLegendContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final db = context.read<FoodDatabase>();
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;

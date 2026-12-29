@@ -38,7 +38,7 @@ class SustainableDietSummary {
   final String? sourceUrl;
 }
 
-/// Database caricato in memoria, in sola lettura.
+/// Database loaded in memory, read-only.
 class FoodDatabase {
   FoodDatabase({
     required this.items,
@@ -52,7 +52,6 @@ class FoodDatabase {
     required this.estimatesMethod,
     this.referenceOrder = const [],
     this.zoneColors = const {},
-    this.zoneIcons = const {},
     this.footprintLevels = const {},
     this.perishabilityLevels = const {},
     this.vocabColors = const {},
@@ -114,7 +113,7 @@ class FoodDatabase {
   /// `metadata.glossary`: id -> entry, for the "?" buttons.
   final Map<String, GlossaryEntry> glossary;
 
-  /// `metadata.vocabulary`: campo -> codice -> {it, en}.
+  /// `metadata.vocabulary`: field -> code -> {it, en}.
   final Map<String, Map<String, LocalizedText>> vocabulary;
 
   /// Italian region names by ISTAT code (`metadata.italy_regions_legend.regions`).
@@ -125,10 +124,6 @@ class FoodDatabase {
 
   /// Colour of each zone for the map (`eufic_climatic_zones_legend.*.color_hex`).
   final Map<ClimaticZone, int> zoneColors;
-
-  /// Symbol of each zone (`eufic_climatic_zones_legend.*.icon`, e.g. `water_drop`),
-  /// drawn in `assets/icons/zones/<icon>.svg`.
-  final Map<ClimaticZone, String> zoneIcons;
 
   /// `metadata.seasonality_reference_order`: where to take the reference
   /// calendar from when the zone has no data.
@@ -160,24 +155,22 @@ class FoodDatabase {
       vocabulary[field]?[code] ?? LocalizedText(it: code ?? '', en: code ?? '');
 
   /// Glossary entries linked to a field (empty if none).
-  List<GlossaryEntry> helpFor(String fieldPath) => [
-    for (final id in fieldHelp[fieldPath] ?? const <String>[])
-      if (glossary[id] != null) glossary[id]!,
-  ];
+  List<GlossaryEntry> helpFor(String fieldPath) => entries(fieldHelp[fieldPath] ?? const []);
 
-  List<GlossaryEntry> entries(List<String> ids) => [
-    for (final id in ids)
-      if (glossary[id] != null) glossary[id]!,
-  ];
+  List<GlossaryEntry> entries(List<String> ids) => [for (final id in ids) ?glossary[id]];
 }
 
 class FoodRepository {
   /// Reads `assets/data/database.json` (4-5 MB) and decodes it in a
   /// separate isolate, so the first frame does not stall.
   static Future<FoodDatabase> load() async {
-    final raw = await rootBundle.loadString(AssetPaths.database, cache: false);
-    return compute(parseDatabase, raw);
+    final data = await rootBundle.load(AssetPaths.database);
+    return compute(_decode, Uint8List.sublistView(data));
   }
+
+  /// UTF-8 and JSON in one pass: about half the time of doing them in turn.
+  static FoodDatabase _decode(Uint8List bytes) =>
+      _build(utf8.decoder.fuse(json.decoder).convert(bytes)! as Map<String, dynamic>);
 
   /// Replaces, everywhere except in the corpus itself, references to the shared
   /// corpus (`shared_descriptions_corpus`) with the full {it, en} text:
@@ -204,45 +197,37 @@ class FoodRepository {
       return <String, dynamic>{'it': join('it'), 'en': join('en')};
     }
 
-    void walk(Object? o) {
+    Object? walk(Object? o) {
       if (o is Map) {
-        for (final k in o.keys.toList()) {
-          final v = o[k];
-          if (v is Map && v.containsKey('corpus_ref')) {
-            o[k] = resolve(v);
-          } else {
-            walk(v);
-          }
-        }
+        if (o.containsKey('corpus_ref')) return resolve(o);
+        o.updateAll((_, v) => walk(v));
       } else if (o is List) {
         for (var i = 0; i < o.length; i++) {
-          final v = o[i];
-          if (v is Map && v.containsKey('corpus_ref')) {
-            o[i] = resolve(v);
-          } else {
-            walk(v);
-          }
+          o[i] = walk(o[i]);
         }
       }
+      return o;
     }
 
-    for (final k in json.keys) {
-      if (k != 'shared_descriptions_corpus') walk(json[k]);
-    }
+    json.forEach((k, v) {
+      if (k != 'shared_descriptions_corpus') walk(v);
+    });
   }
 
   @visibleForTesting
-  static FoodDatabase parseDatabase(String raw) {
-    final json = jsonDecode(raw) as Map<String, dynamic>;
+  static FoodDatabase parseDatabase(String raw) => _build(jsonDecode(raw) as Map<String, dynamic>);
+
+  /// `#RRGGBB` → opaque ARGB (null if there is no colour).
+  static int? _argb(Object? hex) => hex is String ? int.parse('FF${hex.replaceFirst('#', '')}', radix: 16) : null;
+
+  static FoodDatabase _build(Map<String, dynamic> json) {
     resolveCorpusRefs(json);
     final meta = (json['metadata'] as Map?) ?? const {};
 
-    final items = <FoodItem>[];
-    for (final it in (json['items'] as List? ?? const [])) {
-      if (it is Map<String, dynamic> && it['id'] != null) {
-        items.add(FoodItem.fromJson(it));
-      }
-    }
+    final items = [
+      for (final it in (json['items'] as List? ?? const []))
+        if (it is Map<String, dynamic> && it['id'] != null) FoodItem.fromJson(it),
+    ];
 
     final legend = <SeasonState, SeasonLegendEntry>{};
     final legendJson = (meta['seasonality_states_legend'] as Map?) ?? const {};
@@ -257,15 +242,13 @@ class FoodRepository {
     });
 
     final zoneColors = <ClimaticZone, int>{};
-    final zoneIcons = <ClimaticZone, String>{};
     final zones = <ClimaticZone, List<String>>{};
     final zonesJson = (meta['eufic_climatic_zones_legend'] as Map?) ?? const {};
     for (final z in ClimaticZone.values) {
       final v = zonesJson[z.code];
       if (v is Map && v['color_hex'] is String) {
-        zoneColors[z] = int.parse('FF${(v['color_hex'] as String).substring(1)}', radix: 16);
+        zoneColors[z] = _argb(v['color_hex'])!;
         // also accepts the "svg:zones/<name>" form written by the Admin Studio
-        if (v['icon'] is String) zoneIcons[z] = (v['icon'] as String).replaceFirst(RegExp(r'^svg:zones/'), '');
       }
       if (v is Map) {
         zones[z] = [...((v['countries_primary'] as List?) ?? const []).map((e) => e.toString())];
@@ -291,11 +274,8 @@ class FoodRepository {
             m[code.toString()] = LocalizedText.fromJson(v);
             final gl = v['glossary'];
             if (gl is String) (vocabGlossaries[field.toString()] ??= {})[code.toString()] = gl;
-            final hex = v['color_hex'];
-            if (hex is String) {
-              (vocabColors[field.toString()] ??= {})[code.toString()] =
-                  int.parse('FF${hex.replaceFirst('#', '')}', radix: 16);
-            }
+            final color = _argb(v['color_hex']);
+            if (color != null) (vocabColors[field.toString()] ??= {})[code.toString()] = color;
           }
         });
         vocabulary[field.toString()] = m;
@@ -308,24 +288,20 @@ class FoodRepository {
 
     final footprintLevels = <String, int>{};
     (((meta['environmental_footprint_method'] as Map?)?['levels'] as Map?) ?? const {}).forEach((k, v) {
-      final hex = v is Map ? v['color_hex'] as String? : null;
-      if (hex != null) footprintLevels['$k'] = int.parse('FF${hex.replaceFirst('#', '')}', radix: 16);
+      final color = v is Map ? _argb(v['color_hex']) : null;
+      if (color != null) footprintLevels['$k'] = color;
     });
 
-    final perishabilityLevels = <int, int>{};
-    for (final l in (((meta['perishability_legend'] as Map?)?['levels'] as List?) ?? const [])) {
-      if (l is Map && l['level'] is num && l['color_hex'] is String) {
-        perishabilityLevels[(l['level'] as num).toInt()] = int.parse(
-          'FF${(l['color_hex'] as String).replaceFirst('#', '')}',
-          radix: 16,
-        );
-      }
-    }
+    final perishabilityLevels = {
+      for (final l in (((meta['perishability_legend'] as Map?)?['levels'] as List?) ?? const []))
+        if (l is Map && l['level'] is num) (l['level'] as num).toInt(): ?_argb(l['color_hex']),
+    };
 
+    final macrosNote = (meta['macros_note'] as Map?) ?? const {};
     return FoodDatabase(
-      carbsNoteMinStarch: (((meta['macros_note'] as Map?)?['min_starch_g'] as num?) ?? 10).toDouble(),
-      carbsNoteMinGap: (((meta['macros_note'] as Map?)?['min_gap_g'] as num?) ?? 1).toDouble(),
-      carbsNoteGlossary: ((meta['macros_note'] as Map?)?['glossary'] as String?) ?? 'available_carbohydrates',
+      carbsNoteMinStarch: ((macrosNote['min_starch_g'] as num?) ?? 10).toDouble(),
+      carbsNoteMinGap: ((macrosNote['min_gap_g'] as num?) ?? 1).toDouble(),
+      carbsNoteGlossary: (macrosNote['glossary'] as String?) ?? 'available_carbohydrates',
       perishabilityLevels: perishabilityLevels,
       vocabColors: vocabColors,
       idRedirects: {
@@ -345,7 +321,6 @@ class FoodRepository {
       fieldHelp: fieldHelp,
       estimatesMethod: LocalizedText.fromJson(meta['seasonality_estimates_method']),
       zoneColors: zoneColors,
-      zoneIcons: zoneIcons,
       referenceOrder: [...((meta['seasonality_reference_order'] as List?) ?? const []).map((e) => '$e')],
       items: List.unmodifiable(items),
       seasonLegend: legend,

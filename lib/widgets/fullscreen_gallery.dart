@@ -133,23 +133,7 @@ class _FullscreenGalleryState extends State<FullscreenGallery> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_n > 1)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < _n; i++)
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              width: i == _index ? 18 : 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: i == _index ? 0.95 : 0.45),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                        ],
-                      ),
+                    if (_n > 1) GalleryDots(count: _n, index: _index, idleOpacity: 0.45),
                     if (credit != null) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -167,4 +151,30 @@ class _FullscreenGalleryState extends State<FullscreenGallery> {
       ),
     );
   }
+}
+
+/// Dots under a gallery: the current photo is a longer one.
+class GalleryDots extends StatelessWidget {
+  const GalleryDots({super.key, required this.count, required this.index, required this.idleOpacity});
+  final int count;
+  final int index;
+  final double idleOpacity;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: i == index ? 18 : 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: i == index ? 0.95 : idleOpacity),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+    ],
+  );
 }

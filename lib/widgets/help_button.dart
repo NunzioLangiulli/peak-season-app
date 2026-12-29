@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../data/food_repository.dart';
 import '../l10n/strings.dart';
 import '../models/glossary.dart';
-import '../providers/settings_controller.dart';
 import 'europe_zones_map.dart';
 import 'help_text.dart';
 import 'section_links.dart';
@@ -117,7 +116,7 @@ class HelpSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final lang = context.watch<SettingsController>().language;
+    final lang = context.lang;
     final db = context.read<FoodDatabase>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;

@@ -1,6 +1,6 @@
 /// Which products trigger the "entering peak season" alert.
 enum PeakNotifMode {
-  /// Nessuna notifica.
+  /// No notification.
   off,
 
   /// Favourite products ❤️ only.

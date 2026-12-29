@@ -44,8 +44,8 @@ class DetailLayoutController extends ChangeNotifier {
     final saved = _prefs.getStringList(_kOrder);
     if (saved != null) {
       final parsed = [...saved.map(DetailSection.fromName).whereType<DetailSection>()];
-      // blocchi aggiunti in versioni successive vanno in fondo
-      // (right after the block that precedes them in the default order)
+      // Blocks added by later versions go right after the block that
+      // precedes them in the default order.
       for (final s in DetailSection.values) {
         if (parsed.contains(s)) continue;
         final prev = s.index == 0 ? -1 : parsed.indexOf(DetailSection.values[s.index - 1]);

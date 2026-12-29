@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../providers/settings_controller.dart';
-import '../theme/icon_service.dart';
 import '../widgets/climate_zone_picker.dart';
+import '../widgets/icon_medallion.dart';
 
 /// First launch, after the welcome tour (completed or skipped): the user
 /// chooses the climate zone and, for the Mediterranean one, the Italian
@@ -19,29 +19,6 @@ class ClimateSetupScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
-    // Same headings as in Settings, aligned with the radio buttons.
-    Widget header(String text, {String? sub, Widget? help}) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: text),
-                if (help != null) WidgetSpan(alignment: PlaceholderAlignment.middle, child: help),
-              ],
-            ),
-            style: theme.textTheme.titleSmall?.copyWith(color: cs.primary),
-          ),
-          if (sub != null) ...[
-            const SizedBox(height: 2),
-            Text(sub, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          ],
-        ],
-      ),
-    );
-
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -51,15 +28,7 @@ class ClimateSetupScreen extends StatelessWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 32, 16, 8),
                   children: [
-                    Center(
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: cs.primary.withValues(alpha: 0.14)),
-                        alignment: Alignment.center,
-                        child: SlotIcon('onboarding.climate_zone', size: 52, color: cs.primary),
-                      ),
-                    ),
+                    const Center(child: IconMedallion('onboarding.climate_zone')),
                     const SizedBox(height: 24),
                     Text(s.climateSetupTitle, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
                     const SizedBox(height: 12),
@@ -72,11 +41,12 @@ class ClimateSetupScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Card(
+                    const Card(
                       margin: EdgeInsets.zero,
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ClimateZonePicker(header: header),
+                        padding: EdgeInsets.only(bottom: 8),
+                        // headings aligned with the radio buttons
+                        child: ClimateZonePicker(headingPadding: EdgeInsets.fromLTRB(20, 20, 20, 4)),
                       ),
                     ),
                   ],

@@ -24,12 +24,12 @@ class S {
 
   static S of(BuildContext context) => S(context.select<SettingsController, AppLanguage>((s) => s.language));
 
-  // --- Mesi ---------------------------------------------------------------
+  // --- Months -------------------------------------------------------------
   String monthName(int i) => _c('common.month.${i % 12 + 1}');
   String monthShort(int i) => _c('common.month_short.${i % 12 + 1}');
   String monthInitial(int i) => _c('common.month_initial.${i % 12 + 1}');
 
-  // --- Generali -------------------------------------------------------------
+  // --- General -----------------------------------------------------------
   String get appTitle => _c('common.app_title');
   String get tabPeakSeason => _c('common.tab_peak_season');
   String get tabShopping => _c('common.tab_shopping');
@@ -72,7 +72,7 @@ class S {
   String get italyNational => _c('home.italy_national');
   String resultsCount(int n) => _c('home.results_count', {'n': n});
 
-  // --- Filtri avanzati ----------------------------------------------------
+  // --- Advanced filters --------------------------------------------------
   String get categoriesTitle => _c('filters.categories_title');
   String seasonStatesTitle(String month) => _c('filters.season_states_title', {'month': month});
   String get qualityTitle => _c('filters.quality_title');
@@ -106,7 +106,7 @@ class S {
   String get unknownShort => _c('home.unknown_short');
   String get approxNote => _c('home.approx_note');
 
-  // --- Card / azioni ------------------------------------------------------
+  // --- Cards / actions ----------------------------------------------------
   String get addToList => _c('actions.add_to_list');
   String get removeFromList => _c('actions.remove_from_list');
   String get addFavorite => _c('actions.add_favorite');
@@ -120,7 +120,7 @@ class S {
   String hiddenSnack(String name) => _c('actions.hidden_snack', {'name': name});
   String get undo => _c('actions.undo');
 
-  // --- Lista spesa ----------------------------------------------------------
+  // --- Shopping list --------------------------------------------------------
   String get shoppingTitle => _c('shopping_list.shopping_title');
   String shoppingCount(int n) =>
       n == 1 ? _c('shopping_list.shopping_count.one') : _c('shopping_list.shopping_count.other', {'n': n});
@@ -145,7 +145,7 @@ class S {
   String edibleYield(int pct) => _c('shopping_list.edible_yield', {'pct': pct});
   String get storageTipsButton => _c('shopping_list.storage_tips_button');
 
-  // --- Impostazioni -------------------------------------------------------
+  // --- Settings -----------------------------------------------------
   String get language => _c('settings.language');
   String get theme => _c('settings.theme');
   String get themeLight => _c('settings.theme_light');
@@ -253,7 +253,7 @@ class S {
   String get lineList => _c('notifications.line_list');
   String get lineMore => _c('notifications.line_more');
 
-  // --- Pagina conservazione -----------------------------------------------
+  // --- Storage page ---------------------------------------------
   String get storageTipsTitle => _c('storage_tips.storage_tips_title');
   String get storageTipsIntro => _c('storage_tips.storage_tips_intro');
   String get storageTipsSearch => _c('storage_tips.storage_tips_search');
@@ -284,7 +284,7 @@ class S {
   String get source => _c('settings.source');
   String databaseVersion(String v, int n) => _c('settings.database_version', {'v': v, 'n': n});
 
-  // --- Scheda alimento ----------------------------------------------------
+  // --- Product page --------------------------------------------------
   String get storage => _c('detail.storage');
   String get ripening => _c('detail.ripening');
   String get seasonCalendar => _c('detail.season_calendar');
@@ -410,4 +410,7 @@ class S {
 
 extension StringsX on BuildContext {
   S get s => S.of(this);
+
+  /// App language, for the {it, en} texts of the database.
+  AppLanguage get lang => s.lang;
 }

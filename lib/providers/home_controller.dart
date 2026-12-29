@@ -7,6 +7,7 @@ import '../models/app_enums.dart';
 import '../models/food_item.dart';
 import '../models/season_state.dart';
 import 'library_controller.dart';
+import 'toggled.dart';
 
 /// Product ready for the UI: calendar already resolved for the user's zone.
 class FoodEntry {
@@ -14,6 +15,11 @@ class FoodEntry {
   final FoodItem item;
   final SeasonCalendar calendar;
 }
+
+/// Products of the month: [main] list, and [noData] for the separate "No Data
+/// for This Zone" section (empty if [HomeController.includeNoData] is on or if
+/// a seasonal-state filter is active).
+typedef HomeLists = ({List<FoodEntry> main, List<FoodEntry> noData});
 
 /// State of the Peak Season screen: month, view, filters, search.
 class HomeController extends ChangeNotifier {
@@ -31,17 +37,17 @@ class HomeController extends ChangeNotifier {
 
   final SharedPreferences _prefs;
 
-  /// Mese reale all'avvio (0-11).
+  /// Real month at startup (0-11).
   final int currentMonth;
   int _month;
   late HomeViewMode _viewMode;
   QuickFilter _quickFilter = QuickFilter.all;
-  Set<FoodCategory> _categories = {};
-  Set<SeasonState> _states = {};
-  Set<String> _ripening = {};
-  Set<String> _storage = {};
-  Set<String> _carbon = {};
-  Set<String> _water = {};
+  Set<FoodCategory> _categories = const {};
+  Set<SeasonState> _states = const {};
+  Set<String> _ripening = const {};
+  Set<String> _storage = const {};
+  Set<String> _carbon = const {};
+  Set<String> _water = const {};
   bool _dopOnly = false;
   late bool _showHidden;
   late bool _includeNoData;
@@ -51,15 +57,16 @@ class HomeController extends ChangeNotifier {
   int get month => _month;
   HomeViewMode get viewMode => _viewMode;
   QuickFilter get quickFilter => _quickFilter;
-  Set<FoodCategory> get categories => Set.unmodifiable(_categories);
-  Set<SeasonState> get states => Set.unmodifiable(_states);
+  // The filter sets are immutable, replaced on every change (see [toggled]).
+  Set<FoodCategory> get categories => _categories;
+  Set<SeasonState> get states => _states;
 
   /// Advanced filters by database code: `ripening_type`,
   /// `primary_location`, carbon and water footprint level.
-  Set<String> get ripening => Set.unmodifiable(_ripening);
-  Set<String> get storage => Set.unmodifiable(_storage);
-  Set<String> get carbon => Set.unmodifiable(_carbon);
-  Set<String> get water => Set.unmodifiable(_water);
+  Set<String> get ripening => _ripening;
+  Set<String> get storage => _storage;
+  Set<String> get carbon => _carbon;
+  Set<String> get water => _water;
   bool get dopOnly => _dopOnly;
   bool get showHidden => _showHidden;
 
@@ -118,7 +125,7 @@ class HomeController extends ChangeNotifier {
       _query.isNotEmpty;
 
   void setMonth(int m) {
-    m = (m % 12 + 12) % 12;
+    m %= 12;
     if (m == _month) return;
     _month = m;
     notifyListeners();
@@ -131,58 +138,53 @@ class HomeController extends ChangeNotifier {
   }
 
   void setQuickFilter(QuickFilter f) {
-    _quickFilter = (_quickFilter == f) ? QuickFilter.all : f;
-    if (f == QuickFilter.all) _quickFilter = QuickFilter.all;
+    _quickFilter = _quickFilter == f ? QuickFilter.all : f;
     notifyListeners();
   }
 
   /// Tap on a quick-bar button: All clears the categories,
   /// Fruit and Vegetables toggle on and off, Other selects (or removes)
   /// all three of its sub-categories.
-  void toggleQuickCategory(QuickCategory c) {
-    final next = {..._categories};
-    switch (c) {
-      case QuickCategory.all:
-        next.clear();
-      case QuickCategory.fruit:
-        if (!next.remove(FoodCategory.frutta)) next.add(FoodCategory.frutta);
-      case QuickCategory.vegetables:
-        if (!next.remove(FoodCategory.verdura)) next.add(FoodCategory.verdura);
-      case QuickCategory.other:
-        if (otherCategories.every(next.contains)) {
-          next.removeAll(otherCategories);
-        } else {
-          next.addAll(otherCategories);
-        }
-    }
-    _categories = next.length == FoodCategory.values.length ? {} : next;
-    notifyListeners();
-  }
+  void toggleQuickCategory(QuickCategory c) => _setCategories(switch (c) {
+    QuickCategory.all => const {},
+    QuickCategory.fruit => toggled(_categories, FoodCategory.frutta),
+    QuickCategory.vegetables => toggled(_categories, FoodCategory.verdura),
+    QuickCategory.other when _categories.containsAll(otherCategories) => _categories.difference(otherCategories),
+    QuickCategory.other => _categories.union(otherCategories),
+  });
 
-  void toggleCategory(FoodCategory c) {
-    _categories = {..._categories};
-    if (!_categories.remove(c)) _categories.add(c);
-    if (_categories.length == FoodCategory.values.length) _categories = {};
+  void toggleCategory(FoodCategory c) => _setCategories(toggled(_categories, c));
+
+  /// All the categories together are the same as no filter.
+  void _setCategories(Set<FoodCategory> next) {
+    _categories = next.length == FoodCategory.values.length ? const {} : Set.unmodifiable(next);
     notifyListeners();
   }
 
   void toggleState(SeasonState s) {
-    _states = {..._states};
-    if (!_states.remove(s)) _states.add(s);
+    _states = toggled(_states, s);
     notifyListeners();
   }
 
-  void _toggle(Set<String> Function() get, void Function(Set<String>) set, String code) {
-    final next = {...get()};
-    if (!next.remove(code)) next.add(code);
-    set(next);
+  void toggleRipening(String code) {
+    _ripening = toggled(_ripening, code);
     notifyListeners();
   }
 
-  void toggleRipening(String code) => _toggle(() => _ripening, (v) => _ripening = v, code);
-  void toggleStorage(String code) => _toggle(() => _storage, (v) => _storage = v, code);
-  void toggleCarbon(String code) => _toggle(() => _carbon, (v) => _carbon = v, code);
-  void toggleWater(String code) => _toggle(() => _water, (v) => _water = v, code);
+  void toggleStorage(String code) {
+    _storage = toggled(_storage, code);
+    notifyListeners();
+  }
+
+  void toggleCarbon(String code) {
+    _carbon = toggled(_carbon, code);
+    notifyListeners();
+  }
+
+  void toggleWater(String code) {
+    _water = toggled(_water, code);
+    notifyListeners();
+  }
 
   void setDopOnly(bool v) {
     _dopOnly = v;
@@ -213,12 +215,12 @@ class HomeController extends ChangeNotifier {
   }
 
   void resetAdvanced() {
-    _categories = {};
-    _states = {};
-    _ripening = {};
-    _storage = {};
-    _carbon = {};
-    _water = {};
+    _categories = const {};
+    _states = const {};
+    _ripening = const {};
+    _storage = const {};
+    _carbon = const {};
+    _water = const {};
     _dopOnly = false;
     _showHidden = false;
     _prefs.setBool(_kShowHidden, false);
@@ -234,33 +236,40 @@ class HomeController extends ChangeNotifier {
     resetAdvanced();
   }
 
-  /// Main list for the month: filters and sorting applied.
-  /// Products without data for the zone are excluded (they go to
-  /// [noDataEntries]) unless [includeNoData] is on: a product without
-  /// data must never look "in season" mixed with the others.
-  List<FoodEntry> visibleEntries({
-    required FoodDatabase db,
-    required LibraryController library,
-    required SeasonalityResolver resolver,
-    required AppLanguage language,
-  }) => computeLists(db: db, library: library, resolver: resolver, language: language).main;
+  Object? _listsKey;
+  late HomeLists _lists;
 
-  /// Separate "No Data for This Zone" section (empty if [includeNoData]
-  /// is on or if a seasonal-state filter is active).
-  List<FoodEntry> noDataEntries({
-    required FoodDatabase db,
-    required LibraryController library,
-    required SeasonalityResolver resolver,
-    required AppLanguage language,
-  }) => computeLists(db: db, library: library, resolver: resolver, language: language).noData;
-
-  /// 153 products: fast enough to redo on every build.
-  ({List<FoodEntry> main, List<FoodEntry> noData}) computeLists({
+  /// Lists for the month: filters and sorting applied. Products without data
+  /// for the zone are kept apart unless [includeNoData] is on: a product
+  /// without data must never look "in season" mixed with the others.
+  ///
+  /// The result is kept until something it depends on changes, so the same
+  /// object comes back and the widgets using it are not rebuilt.
+  HomeLists computeLists({
     required FoodDatabase db,
     required LibraryController library,
     required SeasonalityResolver resolver,
     required AppLanguage language,
   }) {
+    final key = (
+      (db, resolver, language, _month, _query),
+      (_categories, _states, _ripening, _storage, _carbon, _water, _dopOnly, _includeNoData),
+      _showHidden ? null : library.dislikedIds,
+      _quickFilter == QuickFilter.favorites ? library.favoriteIds : null,
+    );
+    if (key != _listsKey) {
+      _lists = _computeLists(db, library, resolver, language);
+      _listsKey = key;
+    }
+    return _lists;
+  }
+
+  HomeLists _computeLists(
+    FoodDatabase db,
+    LibraryController library,
+    SeasonalityResolver resolver,
+    AppLanguage language,
+  ) {
     final q = normalizeForSearch(_query);
     final main = <FoodEntry>[];
     final noData = <FoodEntry>[];
@@ -311,7 +320,7 @@ class HomeController extends ChangeNotifier {
     list.sort((a, b) {
       final r = a.calendar.at(month).sortRank.compareTo(b.calendar.at(month).sortRank);
       if (r != 0) return r;
-      return normalizeForSearch(a.item.name.of(lang)).compareTo(normalizeForSearch(b.item.name.of(lang)));
+      return a.item.sortName(lang).compareTo(b.item.sortName(lang));
     });
   }
 }

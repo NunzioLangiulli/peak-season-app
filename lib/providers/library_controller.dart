@@ -3,17 +3,19 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'toggled.dart';
+
 /// The user's personal tags on products: favourites ❤️, "I don't eat it"
 /// 🚫 and shopping list 📋. Saved as lists of ids.
 class LibraryController extends ChangeNotifier {
   LibraryController(this._prefs, {Set<String>? knownIds, Map<String, String> redirects = const {}})
-      : _favorites = {...?_prefs.getStringList(_kFav)},
-        _disliked = {...?_prefs.getStringList(_kDisliked)},
-        _shopping = [...?_prefs.getStringList(_kShopping)],
-        _inCart = {...?_prefs.getStringList(_kInCart)},
-        _custom = [
+      : _favorites = Set.unmodifiable(_prefs.getStringList(_kFav) ?? const <String>[]),
+        _disliked = Set.unmodifiable(_prefs.getStringList(_kDisliked) ?? const <String>[]),
+        _shopping = List.unmodifiable(_prefs.getStringList(_kShopping) ?? const <String>[]),
+        _inCart = Set.unmodifiable(_prefs.getStringList(_kInCart) ?? const <String>[]),
+        _custom = List.unmodifiable([
           for (final raw in _prefs.getStringList(_kCustom) ?? const <String>[]) ?CustomShoppingItem.tryDecode(raw),
-        ] {
+        ]) {
     if (knownIds != null) _migrate(knownIds, redirects);
   }
 
@@ -21,37 +23,20 @@ class LibraryController extends ChangeNotifier {
   /// the product that replaces them (`metadata.id_redirects`), unknown ones
   /// are dropped, so no screen meets an id the database no longer has.
   void _migrate(Set<String> known, Map<String, String> redirects) {
-    String? fix(String id) {
-      final to = known.contains(id) ? id : redirects[id];
-      return to != null && known.contains(to) ? to : null;
+    List<String> clean(Iterable<String> ids) => {
+      for (final id in ids)
+        if (known.contains(id)) id else if (known.contains(redirects[id])) redirects[id]!,
+    }.toList();
+
+    void migrate(Iterable<String> ids, void Function(List<String> ids) replace) {
+      final cleaned = clean(ids);
+      if (!listEquals(cleaned, ids.toList())) replace(cleaned);
     }
 
-    List<String> clean(Iterable<String> ids) {
-      final out = <String>[];
-      for (final id in ids) {
-        final f = fix(id);
-        if (f != null && !out.contains(f)) out.add(f);
-      }
-      return out;
-    }
-
-    final fav = clean(_favorites), dis = clean(_disliked), shop = clean(_shopping), cart = clean(_inCart);
-    if (fav.length != _favorites.length || !_favorites.containsAll(fav)) {
-      _favorites..clear()..addAll(fav);
-      _save(_kFav, _favorites);
-    }
-    if (dis.length != _disliked.length || !_disliked.containsAll(dis)) {
-      _disliked..clear()..addAll(dis);
-      _save(_kDisliked, _disliked);
-    }
-    if (!listEquals(shop, _shopping)) {
-      _shopping..clear()..addAll(shop);
-      _save(_kShopping, _shopping);
-    }
-    if (cart.length != _inCart.length || !_inCart.containsAll(cart)) {
-      _inCart..clear()..addAll(cart);
-      _save(_kInCart, _inCart);
-    }
+    migrate(_favorites, _setFavorites);
+    migrate(_disliked, _setDisliked);
+    migrate(_shopping, _setShopping);
+    migrate(_inCart, _setInCart);
   }
 
   static const _kFav = 'favoriteIds';
@@ -62,22 +47,37 @@ class LibraryController extends ChangeNotifier {
   static const _kDoneCollapsed = 'shoppingDoneCollapsed';
 
   final SharedPreferences _prefs;
-  final Set<String> _favorites;
-  final Set<String> _disliked;
 
-  /// List sorted by date added (most recent at the bottom).
-  final List<String> _shopping;
+  // Every collection is immutable and replaced on each change (see
+  // [toggled]): a widget that selects one is rebuilt only when it changes.
+  Set<String> _favorites;
+  Set<String> _disliked;
+  List<String> _shopping;
+  Set<String> _inCart;
+  List<CustomShoppingItem> _custom;
 
-  /// Products on the list already "picked / in the cart".
-  final Set<String> _inCart;
+  /// Favourite products.
+  Set<String> get favoriteIds => _favorites;
+
+  /// Products marked "I don't eat it".
+  Set<String> get dislikedIds => _disliked;
+
+  /// Products on the shopping list, by date added (most recent at the bottom).
+  List<String> get shoppingListIds => _shopping;
+
+  /// Products on the list already picked up.
+  Set<String> get inCartIds => _inCart;
 
   /// Free-text items (anything that is not one of the app's products), so
   /// the list is the only place the user needs for the whole shopping.
   /// Kept apart from the products: notifications and storage tips use only
   /// the products.
-  final List<CustomShoppingItem> _custom;
+  List<CustomShoppingItem> get customItems => _custom;
 
-  List<CustomShoppingItem> get customItems => List.unmodifiable(_custom);
+  bool isFavorite(String id) => _favorites.contains(id);
+  bool isDisliked(String id) => _disliked.contains(id);
+  bool isInShoppingList(String id) => _shopping.contains(id);
+  bool isInCart(String id) => _inCart.contains(id);
 
   /// "Already got" section of the list folded (remembered between visits).
   bool get doneCollapsed => _prefs.getBool(_kDoneCollapsed) ?? false;
@@ -91,16 +91,18 @@ class LibraryController extends ChangeNotifier {
   void addCustomItem(String text) {
     final t = text.trim();
     if (t.isEmpty || _custom.any((c) => !c.done && c.text.toLowerCase() == t.toLowerCase())) return;
-    _custom.add(CustomShoppingItem(id: 'custom-${DateTime.now().microsecondsSinceEpoch}', text: t));
-    _saveCustom();
+    // two items added in the same instant still get different ids
+    var stamp = DateTime.now().microsecondsSinceEpoch;
+    while (_custom.any((c) => c.id == 'custom-$stamp')) {
+      stamp++;
+    }
+    _setCustom([..._custom, CustomShoppingItem(id: 'custom-$stamp', text: t)]);
     notifyListeners();
   }
 
   void toggleCustomDone(String id) {
-    final i = _custom.indexWhere((c) => c.id == id);
-    if (i < 0) return;
-    _custom[i] = _custom[i].copyWith(done: !_custom[i].done);
-    _saveCustom();
+    if (!_custom.any((c) => c.id == id)) return;
+    _setCustom([for (final c in _custom) c.id == id ? c.copyWith(done: !c.done) : c]);
     notifyListeners();
   }
 
@@ -108,107 +110,77 @@ class LibraryController extends ChangeNotifier {
   int removeCustomItem(String id) {
     final i = _custom.indexWhere((c) => c.id == id);
     if (i < 0) return -1;
-    _custom.removeAt(i);
-    _saveCustom();
+    _setCustom([..._custom]..removeAt(i));
     notifyListeners();
     return i;
   }
 
   void insertCustomItem(int index, CustomShoppingItem item) {
     if (_custom.any((c) => c.id == item.id)) return;
-    _custom.insert(index.clamp(0, _custom.length), item);
-    _saveCustom();
+    _setCustom([..._custom]..insert(index.clamp(0, _custom.length), item));
     notifyListeners();
   }
 
-  void _saveCustom() => _prefs.setStringList(_kCustom, [for (final c in _custom) c.encode()]);
-
-  Set<String> get inCartIds => Set.unmodifiable(_inCart);
-  bool isInCart(String id) => _inCart.contains(id);
-
-  void toggleInCart(String id) {
-    if (!_shopping.contains(id)) return;
-    if (!_inCart.remove(id)) _inCart.add(id);
-    _save(_kInCart, _inCart);
-    notifyListeners();
-  }
-
-  /// Removes the products already in the cart from the list.
-  void clearCompleted() {
-    _shopping.removeWhere(_inCart.contains);
-    _inCart.clear();
-    _custom.removeWhere((c) => c.done);
-    _saveCustom();
-    _save(_kShopping, _shopping);
-    _save(_kInCart, _inCart);
-    notifyListeners();
-  }
-
-  Set<String> get favoriteIds => Set.unmodifiable(_favorites);
-  Set<String> get dislikedIds => Set.unmodifiable(_disliked);
-  List<String> get shoppingListIds => List.unmodifiable(_shopping);
-
-  bool isFavorite(String id) => _favorites.contains(id);
-  bool isDisliked(String id) => _disliked.contains(id);
-  bool isInShoppingList(String id) => _shopping.contains(id);
-
+  /// A favourite cannot be "I don't eat it", and the other way round.
   void toggleFavorite(String id) {
-    if (!_favorites.remove(id)) {
-      _favorites.add(id);
-      _disliked.remove(id); // a favourite cannot be "I don't eat it"
-      _save(_kDisliked, _disliked);
-    }
-    _save(_kFav, _favorites);
+    if (isDisliked(id)) _setDisliked(toggled(_disliked, id));
+    _setFavorites(toggled(_favorites, id));
     notifyListeners();
   }
 
   void toggleDisliked(String id) {
-    if (!_disliked.remove(id)) {
-      _disliked.add(id);
-      _favorites.remove(id);
-      _save(_kFav, _favorites);
-    }
-    _save(_kDisliked, _disliked);
+    if (isFavorite(id)) _setFavorites(toggled(_favorites, id));
+    _setDisliked(toggled(_disliked, id));
     notifyListeners();
   }
 
-  void toggleShopping(String id) {
-    if (!_shopping.remove(id)) {
-      _shopping.add(id);
-    } else if (_inCart.remove(id)) {
-      _save(_kInCart, _inCart);
-    }
-    _save(_kShopping, _shopping);
+  void toggleInCart(String id) {
+    if (!isInShoppingList(id)) return;
+    _setInCart(toggled(_inCart, id));
+    notifyListeners();
+  }
+
+  void toggleShopping(String id) =>
+      isInShoppingList(id) ? removeFromShopping(id) : insertInShopping(_shopping.length, id);
+
+  void insertInShopping(int index, String id) {
+    if (isInShoppingList(id)) return;
+    _setShopping([..._shopping]..insert(index.clamp(0, _shopping.length), id));
     notifyListeners();
   }
 
   void removeFromShopping(String id) {
-    if (_inCart.remove(id)) _save(_kInCart, _inCart);
-    if (_shopping.remove(id)) {
-      _save(_kShopping, _shopping);
-      notifyListeners();
-    }
+    if (!isInShoppingList(id)) return;
+    if (isInCart(id)) _setInCart(toggled(_inCart, id));
+    _setShopping(_shopping.where((other) => other != id));
+    notifyListeners();
   }
 
-  void insertInShopping(int index, String id) {
-    if (_shopping.contains(id)) return;
-    _shopping.insert(index.clamp(0, _shopping.length), id);
-    _save(_kShopping, _shopping);
+  /// Removes what is already in the cart from the list.
+  void clearCompleted() {
+    _setShopping(_shopping.where((id) => !isInCart(id)));
+    _setInCart(const []);
+    _setCustom(_custom.where((c) => !c.done));
     notifyListeners();
   }
 
   void clearShopping() {
-    _shopping.clear();
-    _inCart.clear();
-    _custom.clear();
-    _saveCustom();
-    _save(_kInCart, _inCart);
-    _save(_kShopping, _shopping);
+    _setShopping(const []);
+    _setInCart(const []);
+    _setCustom(const []);
     notifyListeners();
   }
 
-  void _save(String key, Iterable<String> ids) =>
-      _prefs.setStringList(key, ids.toList());
+  void _setFavorites(Iterable<String> ids) => _save(_kFav, _favorites = Set.unmodifiable(ids));
+  void _setDisliked(Iterable<String> ids) => _save(_kDisliked, _disliked = Set.unmodifiable(ids));
+  void _setShopping(Iterable<String> ids) => _save(_kShopping, _shopping = List.unmodifiable(ids));
+  void _setInCart(Iterable<String> ids) => _save(_kInCart, _inCart = Set.unmodifiable(ids));
+  void _setCustom(Iterable<CustomShoppingItem> items) {
+    _custom = List.unmodifiable(items);
+    _save(_kCustom, _custom.map((c) => c.encode()));
+  }
+
+  void _save(String key, Iterable<String> values) => _prefs.setStringList(key, values.toList());
 }
 
 /// A free-text item of the shopping list ("Latte", "Pane"…), with its tick.

@@ -31,6 +31,7 @@ class NotificationController extends ChangeNotifier with WidgetsBindingObserver 
        _clock = clock ?? DateTime.now {
     _shoppingActive = _prefs.getBool(PrefKeys.shoppingModeActive) ?? false;
     _service.onResponse = handleResponse;
+    _openLaunchNotification();
     settings.addListener(_onDataChanged);
     library.addListener(_onDataChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -98,11 +99,15 @@ class NotificationController extends ChangeNotifier with WidgetsBindingObserver 
       await _service.cancelShopping();
       // iPhone: the Live Activity has no "Close" button, so the storage tips
       // follow when shopping mode is turned off in the app.
-      if (_service.isSupported && defaultTargetPlatform == TargetPlatform.iOS && settings.storageTipsAfterShopping) {
-        await showStorageTipsNotification(notificationPlugin(), _s, delayMinutes: settings.storageTipsDelay);
-      }
+      if (defaultTargetPlatform == TargetPlatform.iOS) await _showStorageTips();
     }
     return true;
+  }
+
+  Future<void> _showStorageTips() async {
+    if (settings.storageTipsAfterShopping) {
+      await _service.showStorageTips(_s, delayMinutes: settings.storageTipsDelay);
+    }
   }
 
   /// Tap on a notification (or on "Close") with the app running.
@@ -111,12 +116,16 @@ class NotificationController extends ChangeNotifier with WidgetsBindingObserver 
       _shoppingActive = false;
       _prefs.setBool(PrefKeys.shoppingModeActive, false);
       notifyListeners();
-      if (settings.storageTipsAfterShopping) {
-        showStorageTipsNotification(notificationPlugin(), _s, delayMinutes: settings.storageTipsDelay);
-      }
+      _showStorageTips();
       return;
     }
     openPayload(r.payload);
+  }
+
+  /// The app was opened by tapping a notification.
+  Future<void> _openLaunchNotification() async {
+    final response = await _service.launchResponse();
+    if (response != null) openPayload(response.payload);
   }
 
   void openPayload(String? payload) {
@@ -144,6 +153,10 @@ class NotificationController extends ChangeNotifier with WidgetsBindingObserver 
 
   PeakNotifMode? _lastMode;
 
+  /// What the scheduled alerts depend on. Most changes (a tick on the shopping
+  /// list, the look of the app) leave it as it is: nothing to reschedule.
+  Object? _scheduledFor;
+
   void _schedulePeakSoon() => Future<void>.delayed(const Duration(seconds: 2), _reschedulePeak);
 
   Future<void> _reschedulePeak() async {
@@ -152,7 +165,18 @@ class NotificationController extends ChangeNotifier with WidgetsBindingObserver 
       await _service.requestPermission();
     }
     _lastMode = mode;
-    await _service.reschedulePeak(builder: _builder, mode: mode, favorites: library.favoriteIds, s: _s, now: _clock());
+    final now = _clock();
+    final key = (
+      mode,
+      settings.resolver,
+      settings.language,
+      (now.year, now.month),
+      library.favoriteIds,
+      library.dislikedIds,
+    );
+    if (key == _scheduledFor) return;
+    _scheduledFor = key;
+    await _service.reschedulePeak(builder: _builder, mode: mode, favorites: library.favoriteIds, s: _s, now: now);
   }
 
   @override

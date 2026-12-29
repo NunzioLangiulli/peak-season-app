@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import 'link_text.dart';
 import 'source_badge.dart';
 
 /// Row of a link to a source, the same throughout the app: source logo,
@@ -35,7 +35,7 @@ class SourceLinkTile extends StatelessWidget {
     final cs = theme.colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: url == null ? null : () => launchUrl(Uri.parse(url!), mode: LaunchMode.externalApplication),
+      onTap: url == null ? null : () => openLink(url!),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(

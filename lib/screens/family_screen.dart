@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/food_repository.dart';
+import '../data/seasonality_resolver.dart';
 import '../l10n/strings.dart';
 import '../providers/home_controller.dart';
 import '../providers/settings_controller.dart';
@@ -20,22 +21,21 @@ class FamilyScreen extends StatelessWidget {
     final s = context.s;
     final theme = Theme.of(context);
     final db = context.read<FoodDatabase>();
-    final settings = context.watch<SettingsController>();
+    final lang = context.lang;
+    final resolver = context.select<SettingsController, SeasonalityResolver>((st) => st.resolver);
     final month = context.select<HomeController, int>((h) => h.month);
-    final resolver = settings.resolver;
     final entries = [
       for (final i in db.items)
         if (i.family == family) FoodEntry(i, resolver.resolve(i)),
     ];
-    HomeController.sortBySeason(entries, month, settings.language);
+    HomeController.sortBySeason(entries, month, lang);
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         title: Column(
           children: [
-            Text(db.familyName(family).of(settings.language)),
-            // nome scientifico sotto, in corsivo
+            Text(db.familyName(family).of(lang)),
             Text(family,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontStyle: FontStyle.italic,

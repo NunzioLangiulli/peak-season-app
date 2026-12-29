@@ -64,7 +64,7 @@ class SeasonCalendar {
     List.filled(12, SeasonState.unknown),
   );
 
-  /// 12 stati, indice 0 = gennaio.
+  /// 12 states, index 0 = January.
   final List<SeasonState> months;
 
   /// true if the data come from a neighbouring zone (estimated, not exact).
@@ -73,7 +73,7 @@ class SeasonCalendar {
   /// Key of the series used (e.g. `nord`, `italy_national`, `continental`).
   final String? sourceKey;
 
-  SeasonState at(int monthIndex) => months[(monthIndex % 12 + 12) % 12];
+  SeasonState at(int monthIndex) => months[monthIndex % 12];
 
   bool get hasData => months.any((m) => m != SeasonState.unknown);
 }

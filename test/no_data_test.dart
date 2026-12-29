@@ -75,7 +75,7 @@ void main() {
     });
 
     test('no real data anywhere: no reference (estimates do not count)', () {
-      expect(atlantic.reference(db.byId['cece_chickpea']!), isNull);
+      expect(atlantic.reference(db.byId['maracuja_passion_fruit']!), isNull);
     });
 
     test('if the zone has data or an active estimate: no reference', () {

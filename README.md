@@ -28,7 +28,7 @@
 
 **Peak Season** tells you what is in season **in your area, this month**, when a product is at its **peak**, how to choose it, how to store it and what its environmental footprint is. The app works **fully offline** (only "Check for Updates" in Settings goes online, to ask GitHub for the latest release), in **English or Italian**, and is built on the *Peak Season – Seasonal Fruit & Vegetable Database* ([peak-season-database](https://github.com/NunzioLangiulli/peak-season-database)): 152 products, 51 official sources, no invented data.
 
-Flutter app for Android and iPhone (iPhone via sideloading, see below). **Current version: 1.5.1.**
+Flutter app for Android and iPhone (iPhone via sideloading, see below). **Current version: 1.5.2.**
 
 ## Screenshots
 
@@ -181,7 +181,8 @@ lib/
                            SeasonalityResolver (exact data → ≈ estimate if enabled → not grown → unknown)
   providers/               settings, favourites/lists, Home, product page layout, notifications, navigation
   screens/                 Home, product page, family, shopping list, storage tips,
-                           More Sustainable Diet, settings
+                           More Sustainable Diet, settings; the parts of the larger ones are in
+                           detail/ (one file per section), shopping/ and settings/
   widgets/                 cards, calendars, zone map, filters, gallery, source badges…
   notifications/           notification content and scheduling
   l10n/                    CopyService + S facade: every text comes from assets/data/ui_copy.json
@@ -195,6 +196,7 @@ assets/
 **Principles:**
 
 - **The app does not invent data.** Every display rule (colours, thresholds, calendar order, claim rules, storage order) comes from the database `metadata`.
+- **Only what changes is updated.** Widgets `select` the single value they show, controllers replace their collections instead of modifying them, and lists are recomputed only when a filter changes. `test/rebuild_scope_test.dart` checks it.
 - **No hard-coded text.** All texts live in `assets/data/ui_copy.json` (IT/EN) and all icons in `assets/data/ui_config.json`. They can be edited without coding through the Admin Studio in the database repository; tests check that the keys match.
 - **Assets are generated from the database.** After every change to the database or photos, run `scripts/build_app_assets.py` in the database repository, which updates `assets/data/` and the WebP images.
 

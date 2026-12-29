@@ -30,7 +30,13 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
+  static const _tabs = [HomeScreen(), ShoppingListScreen(), SettingsScreen()];
+
   late final AppNavigation _nav = context.read<AppNavigation>();
+
+  /// Tabs opened so far: the others are built the first time they are needed,
+  /// not all together at startup.
+  final _visited = <int>{};
 
   @override
   void initState() {
@@ -99,33 +105,23 @@ class _RootShellState extends State<RootShell> {
   Widget build(BuildContext context) {
     final s = context.s;
     final tab = context.watch<AppNavigation>().tab;
+    _visited.add(tab);
     final listCount = context.select<LibraryController, int>((l) => l.shoppingListIds.length);
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
         index: tab,
-        children: const [HomeScreen(), ShoppingListScreen(), SettingsScreen()],
+        children: [
+          for (final (i, screen) in _tabs.indexed) _visited.contains(i) ? screen : const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: PillNavBar(
         selectedIndex: tab,
         onSelected: _nav.selectTab,
         items: [
-          PillNavItem(
-            icon: 'nav.home',
-            selectedIcon: 'nav.home',
-            label: s.tabPeakSeason,
-          ),
-          PillNavItem(
-            icon: 'nav.shopping',
-            selectedIcon: 'nav.shopping',
-            label: s.tabShopping,
-            badgeCount: listCount,
-          ),
-          PillNavItem(
-            icon: 'nav.settings',
-            selectedIcon: 'nav.settings',
-            label: s.tabSettings,
-          ),
+          PillNavItem(icon: 'nav.home', label: s.tabPeakSeason),
+          PillNavItem(icon: 'nav.shopping', label: s.tabShopping, badgeCount: listCount),
+          PillNavItem(icon: 'nav.settings', label: s.tabSettings),
         ],
       ),
     );

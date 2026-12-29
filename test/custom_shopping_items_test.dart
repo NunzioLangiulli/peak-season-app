@@ -35,4 +35,13 @@ void main() {
     again.clearShopping();
     expect(again.customItems, isEmpty);
   });
+
+  test('items added in the same instant have different ids', () async {
+    SharedPreferences.setMockInitialValues({});
+    final lib = LibraryController(await SharedPreferences.getInstance());
+    for (var i = 0; i < 50; i++) {
+      lib.addCustomItem('Item $i');
+    }
+    expect({for (final c in lib.customItems) c.id}, hasLength(50));
+  });
 }

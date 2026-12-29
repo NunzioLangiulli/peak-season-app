@@ -103,12 +103,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final home = HomeController(prefs, now: DateTime(2026, 11, 6))..setIncludeNoData(true);
-    final list = home.visibleEntries(
+    final list = home.computeLists(
       db: db,
       library: LibraryController(prefs),
       resolver: const SeasonalityResolver(zone: ClimaticZone.mediterranean, area: ItalyMacroArea.nord),
       language: AppLanguage.it,
-    );
+    ).main;
     expect(list.length, 152);
     for (var i = 1; i < list.length; i++) {
       final a = list[i - 1], b = list[i];
@@ -147,7 +147,7 @@ void main() {
     final home = HomeController(prefs, now: DateTime(2026, 11, 6));
     const r = SeasonalityResolver(zone: ClimaticZone.mediterranean, area: ItalyMacroArea.nord);
     List<String> ids() =>
-        home.visibleEntries(db: db, library: lib, resolver: r, language: AppLanguage.it).map((e) => e.item.id).toList();
+        [for (final e in home.computeLists(db: db, library: lib, resolver: r, language: AppLanguage.it).main) e.item.id];
 
     expect(ids(), isNot(contains('aglio_garlic')));
     home.setShowHidden(true);
@@ -161,7 +161,7 @@ void main() {
     home.toggleQuickCategory(QuickCategory.fruit);
     expect(ids().every((id) => db.byId[id]!.category == FoodCategory.frutta), isTrue);
     expect(home.advancedFilterCount, 1);
-    // Frutta + Altro = 4 filtri; Altro si accende, nessun tag (tutte e tre)
+    // Fruit + Other = 4 filters; Other lights up, no tag (all three of them)
     home.toggleQuickCategory(QuickCategory.other);
     expect(home.advancedFilterCount, 4);
     expect(home.quickCategories, {QuickCategory.fruit, QuickCategory.other});

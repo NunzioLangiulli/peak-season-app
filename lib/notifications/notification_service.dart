@@ -40,7 +40,6 @@ class NotificationService {
   static const _smallIcon = 'ic_notification';
 
   final _plugin = FlutterLocalNotificationsPlugin();
-  bool _ready = false;
 
   /// Called when the user taps a notification or one of its buttons with
   /// the app open (or opens it). Set by `main.dart`.
@@ -49,15 +48,11 @@ class NotificationService {
   bool get isSupported =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
-  Future<void> init() async {
-    if (!isSupported || _ready) return;
-    tzdata.initializeTimeZones();
-    try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
-    } catch (_) {
-      tz.setLocalLocation(tz.getLocation('Europe/Rome'));
-    }
+  /// Prepares the plugin on first use; every call below waits for it, so the
+  /// app does not have to before its first frame.
+  late final Future<void> _ready = _init();
+
+  Future<void> _init() async {
     await _plugin.initialize(
       settings: _settings,
       onDidReceiveNotificationResponse: (r) => onResponse?.call(r),
@@ -68,8 +63,18 @@ class NotificationService {
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.deleteNotificationChannel(channelId: _chShoppingOld);
     } catch (_) {}
-    _ready = true;
   }
+
+  /// The time zone database, needed only to schedule the peak alerts.
+  static final Future<void> _timeZone = () async {
+    tzdata.initializeTimeZones();
+    try {
+      final info = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(info.identifier));
+    } catch (_) {
+      tz.setLocalLocation(tz.getLocation('Europe/Rome'));
+    }
+  }();
 
   static const _settings = InitializationSettings(
     android: AndroidInitializationSettings(_smallIcon),
@@ -80,9 +85,10 @@ class NotificationService {
     ),
   );
 
-  /// Payload of the notification that opened the app (null if opened normally).
+  /// Notification that opened the app (null if opened normally).
   Future<NotificationResponse?> launchResponse() async {
     if (!isSupported) return null;
+    await _ready;
     final d = await _plugin.getNotificationAppLaunchDetails();
     return (d?.didNotificationLaunchApp ?? false) ? d!.notificationResponse : null;
   }
@@ -90,6 +96,7 @@ class NotificationService {
   /// Asks for permission (Android 13+, iOS). Returns false if denied.
   Future<bool> requestPermission() async {
     if (!isSupported) return false;
+    await _ready;
     if (defaultTargetPlatform == TargetPlatform.android) {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       return await android?.requestNotificationsPermission() ?? true;
@@ -108,6 +115,7 @@ class NotificationService {
   /// not available or turned off.
   Future<void> showShopping(NotificationContent c, S s) async {
     if (!isSupported) return;
+    await _ready;
     if (defaultTargetPlatform == TargetPlatform.iOS && await LiveActivity.instance.isSupported()) {
       // The Live Activity shows only lines: a title (the "nothing to show"
       // texts) becomes a bold first line.
@@ -157,6 +165,7 @@ class NotificationService {
 
   Future<void> cancelShopping() async {
     if (!isSupported) return;
+    await _ready;
     await LiveActivity.instance.end();
     await _plugin.cancel(id: shoppingId);
   }
@@ -169,8 +178,16 @@ class NotificationService {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       return await LiveActivity.instance.isSupported() ? LiveActivity.instance.isActive() : null;
     }
+    await _ready;
     final active = await _plugin.getActiveNotifications();
     return active.any((n) => n.id == shoppingId);
+  }
+
+  /// Storage tips after shopping, immediately or after [delayMinutes] minutes.
+  Future<void> showStorageTips(S s, {int delayMinutes = 0}) async {
+    if (!isSupported) return;
+    await _ready;
+    await _showStorageTips(_plugin, s, delayMinutes: delayMinutes);
   }
 
   // --- Peak season alerts -------------------------------------------------
@@ -185,10 +202,12 @@ class NotificationService {
     DateTime? now,
   }) async {
     if (!isSupported) return;
+    await _ready;
     for (var i = 0; i < 12; i++) {
       await _plugin.cancel(id: _peakIdBase + i);
     }
     if (mode == PeakNotifMode.off) return;
+    await _timeZone;
     final today = now ?? DateTime.now();
     for (var i = 1; i <= 12; i++) {
       final first = DateTime(today.year, today.month + i, 1, 9);
@@ -221,7 +240,7 @@ class NotificationService {
 /// Text and sending of the "storage tips" notification, immediately or after
 /// [delayMinutes] minutes. Static function because it is also used by the isolate in
 /// the background. The delay is relative, so UTC time is enough (no time zone).
-Future<void> showStorageTipsNotification(FlutterLocalNotificationsPlugin plugin, S s, {int delayMinutes = 0}) async {
+Future<void> _showStorageTips(FlutterLocalNotificationsPlugin plugin, S s, {int delayMinutes = 0}) async {
   final details = NotificationDetails(
     android: AndroidNotificationDetails(
       NotificationService._chTips,
@@ -269,9 +288,6 @@ Future<void> notificationBackgroundHandler(NotificationResponse response) async 
     WidgetsFlutterBinding.ensureInitialized();
     await CopyService.load();
     final s = S(AppLanguage.fromCode(prefs.getString(PrefKeys.language)));
-    await showStorageTipsNotification(plugin, s, delayMinutes: prefs.getInt(PrefKeys.storageTipsDelayMinutes) ?? 0);
+    await _showStorageTips(plugin, s, delayMinutes: prefs.getInt(PrefKeys.storageTipsDelayMinutes) ?? 0);
   }
 }
-
-/// Plugin access for [showStorageTipsNotification] from the app in the foreground.
-FlutterLocalNotificationsPlugin notificationPlugin() => NotificationService.instance._plugin;

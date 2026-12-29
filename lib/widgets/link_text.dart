@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// Opens [url] in the phone's browser.
+Future<bool> openLink(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
 /// External link: opens the phone's browser (the app stays offline, links
 /// are only for those who want to dig deeper into the sources).
 class LinkText extends StatelessWidget {
@@ -16,7 +19,7 @@ class LinkText extends StatelessWidget {
     final base = style ?? Theme.of(context).textTheme.bodySmall;
     if (url == null) return Text(label, style: base);
     return InkWell(
-      onTap: () => launchUrl(Uri.parse(url!), mode: LaunchMode.externalApplication),
+      onTap: () => openLink(url!),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
