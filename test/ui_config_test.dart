@@ -10,7 +10,7 @@ void main() {
   final raw = File('assets/data/ui_config.json').readAsStringSync();
 
   test('the copy in assets matches data/ui_config.json', () {
-    expect(raw, File('../data/ui_config.json').readAsStringSync());
+    expect(raw, File('../database/data/ui_config.json').readAsStringSync());
   });
 
   test('file slots = app slots, every icon exists', () {

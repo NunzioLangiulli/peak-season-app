@@ -191,13 +191,17 @@ assets/
   data/                    database.json (minified), ui_copy.json, ui_config.json
   images/thumb, full       WebP photos (600 px for cards, 1080 px for the gallery)
   icons/, maps/, sources/  state icons, maps, source logos
+admin_studio/              local dashboard (Python) to edit texts, images, icons and sources and to publish;
+                           not part of the app that is installed on the phone
 ```
+
+Two tests and the Admin Studio read the [database repository](https://github.com/NunzioLangiulli/peak-season-database): clone it next to this one, in folders named `database/` and `app/`.
 
 **Principles:**
 
 - **The app does not invent data.** Every display rule (colours, thresholds, calendar order, claim rules, storage order) comes from the database `metadata`.
 - **Only what changes is updated.** Widgets `select` the single value they show, controllers replace their collections instead of modifying them, and lists are recomputed only when a filter changes. `test/rebuild_scope_test.dart` checks it.
-- **No hard-coded text.** All texts live in `assets/data/ui_copy.json` (IT/EN) and all icons in `assets/data/ui_config.json`. They can be edited without coding through the Admin Studio in the database repository; tests check that the keys match.
+- **No hard-coded text.** All texts live in `assets/data/ui_copy.json` (IT/EN) and all icons in `assets/data/ui_config.json`. They can be edited without coding through the Admin Studio ([`admin_studio/`](admin_studio/README.md)); tests check that the keys match.
 - **Assets are generated from the database.** After every change to the database or photos, run `scripts/build_app_assets.py` in the database repository, which updates `assets/data/` and the WebP images.
 
 ### Credits

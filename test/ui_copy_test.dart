@@ -13,7 +13,7 @@ void main() {
   final copyRaw = File('assets/data/ui_copy.json').readAsStringSync();
 
   test('the copy in assets matches data/ui_copy.json', () {
-    expect(copyRaw, File('../data/ui_copy.json').readAsStringSync());
+    expect(copyRaw, File('../database/data/ui_copy.json').readAsStringSync());
   });
 
   test('every key used in strings.dart exists in IT and EN, unique keys', () {
